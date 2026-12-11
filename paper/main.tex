@@ -203,6 +203,8 @@ temperature.}
 \label{fig:pipeline}
 \end{figure}
 
+Fig.~\ref{fig:pipeline} summarizes one scheduling step; the rest of this section explains each part.
+
 \subsection{Reaction--diffusion on a graph}
 In a classical reaction--diffusion system, substances change through local \emph{reaction} and spread by
 \emph{diffusion} from high to low concentration. On a graph the diffusion operator is the Laplacian: for a node field $x$,
@@ -385,7 +387,7 @@ Multi-agent RL adds training cost and, depending on the architecture, messages b
 (MARL-lite, Sec.~\ref{sec:eval}) is a parameter-shared linear Q-learner that sends no messages at run time; the overhead
 comparison refers to this variant only, not to actor--critic methods such as MAPPO or value-factorization methods
 such as QMIX.
-The scheme assumes a bounded-degree topology; for hub-dominated topologies (e.g., scale-free), the hub's degree dominates the per-node cost (Sec.~\ref{sec:eval}).
+The scheme assumes a bounded-degree topology; for hub-dominated topologies (e.g., scale-free), the hub's degree dominates the per-node cost (Sec.~\ref{sec:sens}).
 
 % ======================================================================================
 \section{Experimental Setup}\label{sec:eval}
@@ -420,6 +422,8 @@ The code contains loaders for the Google Borg 2019 trace~\cite{borg2019trace,ver
 the Alibaba GPU trace~\cite{alibaba2026gpu}, long-format carbon-intensity CSVs and a power/thermal calibration from M100
 ExaData~\cite{m100exadata}; these trace-driven runs are left for future work (Sec.~\ref{sec:discussion}). Power and
 thermal constants are therefore plausible defaults, not calibrated values.
+
+Table~\ref{tab:params} lists the default parameters of the simulator and the scheduler.
 
 \subsection{Baselines}
 \textbf{Local} (no migration), \textbf{RoundRobin}, \textbf{LeastLoaded} (global), \textbf{CarbonGreedy} (lowest observed carbon intensity among feasible nodes),
@@ -465,7 +469,7 @@ Migration cap & 15\% of a node's jobs per tick \\
 % ======================================================================================
 \section{Results}\label{sec:results}
 \subsection{Main comparison}
-Table~\ref{tab:main} compares all methods at the headline load of 0.8. RD has the lowest carbon per delivered core-hour,
+Table~\ref{tab:main} compares all methods at the headline load of 0.8, and Fig.~\ref{fig:pareto} plots carbon against SLA and thermal violations. RD has the lowest carbon per delivered core-hour,
 8.16\,g, which is 8.0\% below CarbonGreedy (8.87\,g), 8.3\% below DiffLB, 16.4\% below MILP and 25.2\% below LeastLoaded.
 Its SLA violation rate (0.055\%) is statistically indistinguishable from the MILP's (0.056\%, paired Wilcoxon $p=0.70$)
 and about a third of CarbonGreedy's and DiffLB's. MILP has the best P95 response time (72.6 vs.\ 80.8 ticks for RD,
@@ -498,8 +502,7 @@ except the MILP, with which it is again on par. We regard Table~\ref{tab:fair} a
 \subsection{Dynamics and pattern formation}
 Fig.~\ref{fig:conv} shows one 24\,h run. Methods without the thermal filter heat their hottest site to over 100\,$^\circ$C
 during the daily peak; RD holds the peak at about 83\,$^\circ$C, the critical temperature minus the 2\,$^\circ$C margin of
-the feasibility test. The spread of utilization under RD settles within the first hours and stays between that of the
-load balancers and that of the carbon-greedy and learning methods. Fig.~\ref{fig:snap} shows the fields on the network:
+the feasibility test. For most of the day the spread of utilization under RD lies between that of the load balancers and that of the carbon-greedy and learning methods; in the last hours it rises to their level. Fig.~\ref{fig:snap} shows the fields on the network:
 the inhibitor is smoother than the carbon signal that drives it, because it diffuses faster than the activator, so the
 neighbors of a dirty or hot site are also made less attractive.
 
@@ -586,7 +589,7 @@ $\omega_c=0.2$ give lower carbon (7.90 and 7.86\,g) than the default 0.4, and $\
 because a stronger carbon signal triggers more migrations (0.19 per job). SLA violations stay at or below 0.13\% in every
 setting.
 
-\paragraph{Robustness} With neighbor state that is 1 to 5 ticks old, SLA violations rise from 0.055\% to 0.07\% and carbon
+\paragraph{Robustness} Table~\ref{tab:robust} lists the results for RD. With neighbor state that is 1 to 5 ticks old, SLA violations rise from 0.055\% to 0.07\% and carbon
 by 0.5\%. Here a placement may be rejected at the destination because its true free capacity is lower than reported; the
 node then marks that destination full for the tick and tries the next best candidate (at most 3 attempts). With 50\%
 relative noise on the observed carbon intensity, RD's carbon rises by 1.2\% (8.16 to 8.26\,g) while CarbonGreedy's rises
