@@ -1,0 +1,76 @@
+# ---------------------------------------------------------------------------------------------
+# Default experiment configuration.  `python experiments/run_experiment.py all --config configs/default.yaml`
+# Use `--quick` for a minutes-long smoke run.  Edit the `scenario` block to point to real traces.
+# ---------------------------------------------------------------------------------------------
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+schedulers: [Local, RoundRobin, LeastLoaded, CarbonGreedy, DiffLB, MARL-lite, MILP, RD]
+
+scenario:                       # -> experiments.common.Scenario
+  n_nodes: 32
+  topology: geo_knn             # ring | grid | geo_knn | scale_free | small_world
+  horizon: 1440                 # ticks (1 tick = tick_s seconds)  -> 24 h
+  tick_s: 60.0
+  load: 0.8
+  trace: synthetic              # synthetic | borg2019 | generic
+  # --- Google Borg 2019 (exported instance_events sample) -----------------------------------
+  # trace: borg2019
+  # trace_path: data/borg2019_instance_events_cell_a.parquet
+  # trace_kwargs: {cpu_scale: 256, mem_scale: 1024}
+  # --- Alibaba GPU v2026 / any other trace: you MUST provide the column mapping --------------
+  # trace: generic
+  # trace_path: data/alibaba_gpu_2026_jobs.csv
+  # trace_colmap: {start_time: submit_s, run_time: duration_s, plan_cpu: cpu, plan_mem: mem}   # <- adapt!
+  # trace_kwargs: {cpu_scale: 1.0, mem_scale: 1.0, origin_col: cluster}
+  # --- real carbon intensity (long-format CSV: datetime, zone, carbon_intensity) -------------
+  # carbon_csv: data/carbon_intensity.csv
+  # carbon_regions: [DE, FR, PL, ...]          # one per node (length n_nodes)
+  # --- parameters calibrated from M100 ExaData (see tools/calibrate_m100.py) ------------------
+  # env: {idle_frac: 0.35, r_th: 9.5, w_per_core_max: 8.0}
+
+main:
+  loads: [0.6, 0.8, 0.9]        # load sweep for the main comparison (headline table uses scenario.load)
+
+scal:
+  nodes: [16, 64, 256, 1024]
+  topologies: [geo_knn]
+  horizon: 240
+  milp_max_nodes: 64            # MILP is skipped (and reported as 'timeout') above this size
+  schedulers: [LeastLoaded, CarbonGreedy, MARL-lite, MILP, RD]
+
+topo:
+  topologies: [ring, grid, geo_knn, small_world, scale_free]
+  n_nodes: 64
+  schedulers: [LeastLoaded, DiffLB, RD]
+
+ablation:                        # RD variants (name -> kwargs for RDScheduler)
+  RD (full): {}
+  w/o inhibitor: {use_inhib: false}
+  w/o diffusion: {use_diffusion: false}
+  w/o self-enhancement: {use_self: false}
+  w/o locality: {use_locality: false}
+  w/o migration: {migration: false}
+  w/o SLA filter: {sla_aware: false}
+  w/o thermal filter: {thermal_aware: false}
+  w/o cost-aware moves: {eta_cost: 0.0, eta_mig: 0.0, theta_disp: 0.0, theta_mig: 0.0}
+  Turing preset: {rd: {preset: turing}}
+
+sens:                            # one-at-a-time sweeps around the default RD parameters
+  rd.Du: [0.01, 0.05, 0.1, 0.2]
+  rd.Dv: [0.1, 0.3, 0.6, 1.0]
+  rd.rho_u: [0.8, 1.6, 3.2]
+  rd.w_c: [0.0, 0.2, 0.4, 0.8]
+  rd.substeps: [1, 2, 4]
+  theta_mig: [0.0, 0.04, 0.08, 0.16]
+  hops: [1, 2, 3]
+
+robust:
+  comm_delay: [0, 1, 2, 5]       # ticks of stale neighbour information
+  obs_noise: [0.0, 0.1, 0.3, 0.5]  # relative noise on observed carbon intensity
+  loads: [0.6, 0.8, 0.9, 1.0]
+  noise_schedulers: [CarbonGreedy, RD]   # MILP omitted: ~7 min per 24 h run
+
+radius:                          # escalation cap h_max: SLA vs. messages trade-off
+  n_nodes: 256
+  horizon: 240
+  n_seeds: 3
+  h_max: [1, 2, 3, 4, 6, 8, 99]

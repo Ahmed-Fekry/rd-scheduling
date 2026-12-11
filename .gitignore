@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# run logs and backups
+logs/
+results/*_before_*.csv
+
+# one-off repair scripts used during the paper runs (their fixes are in the main code)
+experiments/rerun_*.py
+
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.pdf

@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\caption{Search-radius cap $h_{\max}$ for waiting jobs ($N=256$, horizon 4\,h, 3 seeds): SLA violations vs.\ messages at the busiest entity. LeastLoaded (centralized) for reference.}
+\label{tab:radius}
+\footnotesize
+\resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Setting & SLA viol. (\%) & Carbon (g/core-h) & Max msgs/tick \\
+\midrule
+RD, $h_{\max}=1$ & 3.66 & 9.11 & 8 \\
+RD, $h_{\max}=2$ & 1.92 & 9.20 & 20 \\
+RD, $h_{\max}=3$ & 0.93 & 9.26 & 33 \\
+RD, $h_{\max}=4$ & 0.58 & 9.25 & 48 \\
+RD, $h_{\max}=6$ & 0.16 & 9.23 & 80 \\
+RD, $h_{\max}=8$ & 0.02 & 9.29 & 112 \\
+RD, unbounded & 0.01 & 9.34 & 211 \\
+LeastLoaded & 0.52 & 12.28 & 1255 \\
+\bottomrule
+\end{tabular}}
+\end{table}

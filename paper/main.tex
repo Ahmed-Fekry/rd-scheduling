@@ -1,0 +1,644 @@
+% =====================================================================================
+%  Graph-Based Reaction--Diffusion Scheduling for Decentralized, Carbon-Aware and
+%  SLA-Constrained Workload Orchestration in Geo-Distributed Cloud Datacenters
+%
+%  Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+%  Tables (tables/*.tex) and figures (figures/*.pdf) are generated from results/*.csv by
+%  experiments/make_tables.py and experiments/make_figures.py.  Remaining open items are marked \TBD.
+% =====================================================================================
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+% ---------- helpers ------------------------------------------------------------------
+\newcommand{\TBD}[1][]{\textcolor{red}{\textbf{[TBD#1]}}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\newcommand{\figor}[3]{% file, width, caption-label handled outside
+  \IfFileExists{figures/#1.pdf}{\includegraphics[width=#2]{figures/#1.pdf}}%
+  {\fbox{\parbox{#2}{\centering\vspace{1.2cm}\textcolor{red}{Figure placeholder: #1.pdf\\(run make\_figures.py)}\vspace{1.2cm}}}}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\newcommand{\mb}[1]{\mathbf{#1}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+
+
+% float placement: let pages hold more floats so none drift past the references
+\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{4}\setcounter{dbltopnumber}{4}\setcounter{totalnumber}{6}
+
+\begin{document}
+% short rule above the first-page footnote so it is not read as body text
+% (IEEEtran switches footnote rules off; this turns one back on)
+\makeatletter\def\footnoterule{\kern-3pt\hrule width 0.35\columnwidth height 0.4pt\kern 2.6pt}\makeatother
+
+\title{Graph-Based Reaction--Diffusion Scheduling for\\ Decentralized, Carbon-Aware and SLA-Constrained\\ Workload Orchestration in Geo-Distributed\\ Cloud Datacenters}
+
+%\markboth{Draft manuscript}{Author \MakeLowercase{\textit{et al.}}: Graph-Based Reaction--Diffusion Scheduling}
+
+\author{Ahmed~Fikry, Kareem~Kamel~Elfeky, Mazen~Mohamed~Ali, and~Mostafa~M.~Elsayed%
+\thanks{Manuscript received XX; revised XX. (Corresponding author: Mostafa M. Elsayed.)}%
+\thanks{\raggedright The authors are with the Faculty of Computer Science and Information Technology, Egypt-Japan University of Science and Technology (E-JUST), Alexandria, Egypt (e-mail: \mbox{ahmed.fikry@ejust.edu.eg}; \mbox{kareem.elfeky@ejust.edu.eg}; \mbox{mazen.abohanifa@ejust.edu.eg}; \mbox{mustafa.alsayed@ejust.edu.eg}).}%
+% Second affiliation from the original draft; keep only if Dr Elsayed confirms it:
+% \thanks{M. M. Elsayed is also with the Faculty of Computers and Information, Minia University, Minia, Egypt.}
+}
+
+\maketitle
+
+% ======================================================================================
+\begin{abstract}
+Placing work across geo-distributed datacenters means trading off utilization, latency, SLA compliance, thermal safety and carbon emissions. Centralized optimizers such as mixed-integer programs need the state of every site and slow down as the system grows, and multi-agent learning adds training and coordination cost. We propose a decentralized scheduler built on reaction--diffusion dynamics over the datacenter network. Each site holds two scalar fields. A workload activator grows where there is free capacity and local input data, and a carbon--thermal inhibitor grows with measured carbon intensity, temperature and congestion. Both fields diffuse over the graph Laplacian of the real network, weighted by bandwidth and latency, so a site exchanges state only with its direct neighbors. A decision layer turns the fields into placements and migrations under CPU, memory, thermal, latency and deadline constraints, and moves a job only when the expected gain exceeds the migration cost. We prove that the fields stay non-negative and bounded, give a step-size condition, and derive graph Turing-instability conditions. In a simulated 32-site network over 24\,h (synthetic workload, 10 seeds), the scheduler emits 8\% less carbon per core-hour than a carbon-greedy heuristic and 16\% less than a MILP, with the same SLA violation rate as the MILP and no thermal violations. At 1024 sites the busiest site handles 38 messages per tick, against about 5000 at a central controller.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cloud scheduling, reaction--diffusion, Turing patterns, graph Laplacian, carbon-aware computing, decentralized
+orchestration, geo-distributed datacenters, SLA.
+\end{IEEEkeywords}
+
+% ======================================================================================
+\section{Introduction}\label{sec:intro}
+\IEEEPARstart{L}{arge} cloud providers run datacenters in many regions. The carbon intensity of each local grid, the
+outside temperature, the network and the load all change during the day, so where a job runs affects its emissions,
+its response time and how hot the hardware gets. The sites are also coupled: every placement changes the utilization,
+power draw and temperature that the next decision sees.
+
+Most carbon-aware schedulers handle this centrally. Mixed-integer programs and forecast-driven two-stage
+schemes~\cite{ruparel2026carbon,f2swss2025,sharma2024energy} need the state of every site, and their solve time grows
+quickly with the number of sites and jobs. Learning-based schedulers, for example deep reinforcement learning for
+edge--cloud workflows~\cite{zhu2024learning}, avoid an explicit model, but they need training, can fail under
+distribution shift, and in the multi-agent case need the agents to coordinate.
+
+We take a different route, borrowed from morphogenesis. Turing showed that two diffusing chemicals, a short-range
+activator and a long-range inhibitor, can settle into stable spatial patterns~\cite{turing1952chemical,gierer1972theory},
+and the same dynamics work on networks~\cite{nakao2010turing,he2024spatiotemporal}. Workload placement has a similar
+structure. Free capacity and local data should attract work, carbon, heat and congestion should push it away, and
+diffusion lets each site sense its neighborhood without a central view of the system.
+
+As an example, suppose site A runs at 95\% utilization and its neighbors at 45\%. A exchanges a few numbers with its
+neighbors and finds that its attractiveness is lower than theirs, so new jobs and movable jobs go to the neighbors, and
+from there to sites further away. Work keeps moving until the fields are balanced, and the fields account for carbon,
+heat and network cost as well as load.
+
+This paper makes five contributions:
+\begin{enumerate}
+  \item A scheduler in which an activator field and an inhibitor field evolve on the weighted graph of the real
+  datacenter network and steer work between sites without a central controller (Sec.~\ref{sec:method}).
+  \item A model in which edge weights come from bandwidth and latency rather than from an artificial 2D or 3D space,
+  and in which measured inputs (carbon intensity, temperature, congestion) are kept separate from the evolving
+  inhibitor field.
+  \item A decision layer that turns the fields into placements and migrations under CPU, memory, thermal, latency and
+  SLA constraints, and charges every move its migration cost (Sec.~\ref{sec:placement}).
+  \item Proofs of non-negativity and boundedness, a step-size condition, graph Turing-instability conditions, and a
+  complexity analysis showing a constant number of messages per node on bounded-degree topologies
+  (Sec.~\ref{sec:analysis}).
+  \item A simulation study against heuristics, diffusion load balancing, a centralized MILP and a learning baseline,
+  with ablations and with sensitivity, robustness, topology and scalability runs up to 1024 nodes
+  (Sec.~\ref{sec:eval}--\ref{sec:results}).
+\end{enumerate}
+
+% ======================================================================================
+\section{Related Work}\label{sec:related}
+\paragraph{Reaction--diffusion and Turing patterns}
+Turing~\cite{turing1952chemical} and Gierer and Meinhardt~\cite{gierer1972theory} explained pattern formation by
+short-range activation and long-range inhibition. Nakao and Mikhailov carried Turing instability over to networks
+through the graph Laplacian~\cite{nakao2010turing}. Later work studies reaction--diffusion with advection on large
+regular networks~\cite{he2024spatiotemporal} and gives general conditions for Turing and wave instabilities, including
+cross-diffusion designs~\cite{villar2023general,villar2025designing}. We use these results, but as a control mechanism
+on a real communication graph driven by measured inputs.
+
+\paragraph{Diffusion load balancing}
+In diffusion load balancing on processor networks, each node exchanges load with its neighbors in proportion to the
+difference in load~\cite{cybenko1989dynamic}. The scheme is decentralized and balances load, but it ignores carbon,
+temperature and SLAs. We use it as a baseline (DiffLB) and as the closest ablation of our inhibitor field.
+
+\paragraph{Carbon-, thermal- and SLA-aware scheduling}
+Ali and \"Ozkasap study spatial and thermal-aware workload management across distributed
+datacenters~\cite{ali2024spatial}. Forecast-driven scheduling with wind power~\cite{f2swss2025}, distributionally robust
+scheduling with batteries~\cite{ruparel2026carbon} and energy-efficient workflow classification and scheduling in
+geo-distributed clouds~\cite{sharma2024energy} reduce emissions or energy through centralized optimization or
+forecasting. Workflow scheduling in edge--cloud and space--air--ground systems is treated
+in~\cite{zhu2024learning,ijswis2024workflow}, the first with reinforcement learning. Our scheduler differs from all of
+these in that it needs neither a global optimizer nor a trained policy at run time.
+
+\paragraph{Novelty}
+We are not aware of prior work that uses graph reaction--diffusion dynamics with a carbon--thermal inhibitor as a
+decentralized scheduler for geo-distributed datacenters. Diffusion load balancing~\cite{cybenko1989dynamic} is the
+closest decentralized method, and we compare against it directly. Our method adds the inhibitor field, reaction terms
+driven by measured inputs, and a constrained decision layer.
+
+% ======================================================================================
+\section{System Model and Problem Statement}\label{sec:model}
+\subsection{Network}
+The infrastructure is an undirected connected graph $\mathcal G=(\mathcal V,\mathcal E)$ with $N=|\mathcal V|$ nodes.
+A node $i$ may represent a server, a rack or a whole datacenter. Each link $(i,j)\in\mathcal E$ has bandwidth $b_{ij}$ and
+latency $\ell_{ij}$. Define the edge weight
+\begin{equation}
+ w_{ij} = \frac{1}{Z}\,\frac{b_{ij}}{\bar b}\,\exp\!\Big(-\frac{\ell_{ij}}{\bar\ell}\Big),
+ \label{eq:weights}
+\end{equation}
+where $\bar b,\bar\ell$ are reference values and $Z=\max_i\sum_j \tilde w_{ij}$ normalizes the maximum weighted degree to
+one. Let $\mb W=[w_{ij}]$, $\mb D=\mathrm{diag}(d_i)$, $d_i=\sum_j w_{ij}$, and $\mb L=\mb D-\mb W$ the graph Laplacian.
+Path latency $\ell(i,j)$ and per-GB transfer time $\beta(i,j)$ are shortest-path quantities used by the decision layer.
+
+\subsection{Nodes: capacity, power, thermal state, carbon}
+Node $i$ has capacities $(C_i,M_i)$ (vCPU, GB). With active CPU utilization $\rho_i(t)\in[0,1]$ its IT power is
+$P_i=P^{\text{idle}}_i+(P^{\max}_i-P^{\text{idle}}_i)\rho_i$ and the facility power is $\mathrm{PUE}_i(t)P_i$. The node
+temperature follows a first-order model
+\begin{equation}
+ \tau\,\dot T_i = T^{\text{amb}}_i(t) + R_i P_i - T_i ,
+ \label{eq:thermal}
+\end{equation}
+and jobs on node $i$ progress at a reduced speed $\varsigma<1$ whenever $T_i>T^{\text{crit}}_i$ (thermal throttling).
+Grid carbon intensity $c_i(t)$ (gCO$_2$/kWh) is an exogenous time series; emissions are
+$\sum_{i,t}\mathrm{PUE}_i(t)P_i(t)\,c_i(t)\,\Delta t$.
+
+\subsection{Jobs and SLAs}
+Job $k$ arrives at origin $o_k$ at time $a_k$ and needs $(\mathrm{cpu}_k,\mathrm{mem}_k)$ for $\delta_k$ time units. Its
+input data (size $g_k$) reside at node $q_k$ (task locality). Executing $k$ at node $i$ incurs a transfer delay
+$\theta_{k,i}=\max\{\ell(o_k,i),\ \ell(q_k,i)+g_k\beta(q_k,i)\}$. The SLA requires response time
+$\le \sigma_k$ and, for latency-sensitive jobs, $\ell(o_k,i)\le \ell^{\max}_k$.
+
+\subsection{Problem}
+We seek a placement and migration policy that minimizes a weighted sum of emissions $E$, SLA violations $V$ and
+migration cost $M_{\rm mig}$,
+\begin{equation}
+ \min\ \alpha_c E+\alpha_s V+\alpha_m M_{\rm mig},
+\end{equation}
+subject to (i) CPU and memory capacity, (ii) thermal safety $T_i\le T_i^{\text{crit}}$, (iii) latency bounds and deadlines,
+and (iv) the information constraint that decisions at node $i$ use only state of $i$ and its neighbors
+$\mathcal N(i)$. Condition (iv) rules out global optimization and motivates a local dynamical-systems approach.
+
+% ======================================================================================
+\section{Graph Reaction--Diffusion Scheduling}\label{sec:method}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=1.6mm, font=\footnotesize,
+  blk/.style={draw, rounded corners, align=center, minimum height=9mm, text width=1.38cm, inner sep=2pt, fill=gray!8},
+  arr/.style={-{Stealth[length=1.8mm]}, thick}]
+  \node[blk] (m) {Inputs\\$s,\lambda,\sigma$};
+  \node[blk, right=of m] (rd) {Fields\\$u,v\to A$};
+  \node[blk, right=of rd] (el) {Feasible\\nodes};
+  \node[blk, right=of el] (sel) {Best\\score};
+  \node[blk, right=of sel] (mig) {Dispatch or\\migrate};
+  \draw[arr] (m)--(rd); \draw[arr] (rd)--(el); \draw[arr] (el)--(sel); \draw[arr] (sel)--(mig);
+  \draw[arr, dashed] (mig.south) -- ++(0,-4mm) -| (m.south);
+\end{tikzpicture}
+\caption{One scheduling step. Local inputs drive the two fields, which give each node an attractiveness $A$; the
+feasibility test keeps nodes that satisfy the resource, thermal, latency and deadline constraints; the best-scoring
+node receives the job if the gain covers the move cost. The dashed arrow is the feedback through utilization and
+temperature.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Reaction--diffusion on a graph}
+In a classical reaction--diffusion system, substances change through local \emph{reaction} and spread by
+\emph{diffusion} from high to low concentration. On a graph the diffusion operator is the Laplacian: for a node field $x$,
+$-(\mb L x)_i=\sum_j w_{ij}(x_j-x_i)$ is the net inflow from neighbors. The dynamics therefore run on the real network and not on an
+imagined 2D or 3D space.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.28\columnwidth}\centering
+\begin{tikzpicture}[every node/.style={circle,draw,minimum size=5mm,inner sep=0pt,font=\scriptsize}]
+\node (a) at (0,0) {A}; \node (b) at (0.75,0) {B}; \node (c) at (1.5,0) {C};
+\draw (a)--(b)--(c);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}{0.7\columnwidth}\footnotesize
+\[
+\mb A=\begin{bmatrix}0&1&0\\1&0&1\\0&1&0\end{bmatrix},\ 
+\mb L=\begin{bmatrix}\phantom{-}1&-1&\phantom{-}0\\-1&\phantom{-}2&-1\\\phantom{-}0&-1&\phantom{-}1\end{bmatrix}
+\]
+\end{minipage}
+\caption{Three racks in a chain. $\mb A_{ij}=1$ if racks are directly connected; $\mb L=\mb D-\mb A$ (unweighted). Rack A
+influences B directly and C only through B.}
+\label{fig:three-racks}
+\end{figure}
+
+In the chain of Fig.~\ref{fig:three-racks}, take $x=(1,0.3,0.2)$ with rack~A overloaded. Then
+$-\mb L x=(-0.7,\ 0.6,\ 0.1)$: A loses mass to B, and C feels the change only through B in later steps. With weights~\eqref{eq:weights}, a fast low-latency neighbor
+receives more than a slow one, even if both have spare capacity.
+
+\subsection{Activator and inhibitor fields}\label{sec:fields}
+We attach two scalar fields to each node: a \emph{workload activator} $u_i(t)\ge0$ (favorable computing resources and
+locality) and a \emph{carbon--thermal inhibitor} $v_i(t)\ge0$ (stress).
+\paragraph{Measured inputs and evolving state}
+Carbon intensity, temperature and congestion are measured inputs; the reaction--diffusion process does not produce
+them. They enter only through the stress input $\sigma_i(t)$, which drives the inhibitor field $v_i(t)$. The
+inhibitor accumulates stress over time and spreads it to neighbors, so a node next to a hot or high-carbon node becomes
+less attractive before it is stressed itself.
+
+The exogenous inputs, all computable locally, are
+the headroom $s_i$, the locality $\lambda_i$ and the stress $\sigma_i$:
+\begin{align}
+ s_i &= \min\!\Big\{\tfrac{C_i-\text{used}^{\text{cpu}}_i}{C_i},\ \tfrac{M_i-\text{used}^{\text{mem}}_i}{M_i}\Big\}\in[0,1],\\
+ \lambda_i &= \tanh\!\big(\Pi_i/(\varphi\,C_i)\big)\in[0,1),\\
+ \sigma_i &= \omega_c\min\{c_i/c_{\rm ref},\,\bar\sigma\}+\omega_T\min\{\hat T_i,\,\bar\sigma\}+\omega_N q_i,
+\end{align}
+where $\Pi_i$ is the pending CPU demand whose input data reside at $i$, thermal utilization $\hat T_i=(T_i-T^{\rm amb}_i)/(T^{\rm crit}_i-T^{\rm amb}_i)$ and congestion $q_i\in[0,1]$
+(normalized number of in-flight transfers touching $i$).
+
+\paragraph*{Dynamics}
+\begin{align}
+ \dot u_i &= -D_u (\mb L u)_i + \rho_u\,\frac{s_i\,h(u_i)}{1+v_i} + \eta_u\lambda_i - \delta_u u_i,
+ \label{eq:u}\\
+ \dot v_i &= -D_v (\mb L v)_i + \rho_v u_i + \sigma_i(t) - \delta_v v_i .
+ \label{eq:v}
+\end{align}
+Here $h(u)=u^2/(1+\kappa u^2)$ is a saturating self-enhancement term. The inhibitor divides the production of $u$, the
+activator feeds the inhibitor through $\rho_v u_i$, and the inhibitor diffuses faster than the activator
+($D_v>D_u$), which is the classical condition for Turing patterns. Decisions use the \emph{attractiveness}
+\begin{equation}
+ A_i = \big(u_i-\chi\, v_i\big)/S,
+ \label{eq:attr}
+\end{equation}
+with inhibitor weight $\chi$ and a fixed scale $S$ (default: the invariant bound $\bar u$ of Prop.~\ref{prop:invariance}, which is 3.6 for the defaults).
+Placing work on $i$ lowers $s_i$ and hence $u_i$, so placement feeds back negatively and limits crowding.
+
+\subsection{Decisions: from fields to placements}\label{sec:placement}
+\paragraph{Dispatch}
+For a pending job $k$ at origin $o$, the candidate set is $\mathcal C_k=\{o\}\cup\mathcal N^{h}(o)$ ($h$-hop neighborhood,
+$h{=}1$ for a new job; a waiting job widens its neighborhood by one hop every 3 ticks, up to $h_{\max}{=}3$). The \emph{eligible} set keeps nodes with enough CPU and memory, predicted steady-state
+temperature below $T^{\rm crit}-\epsilon_T$, $\ell(o_k,i)\le\ell^{\max}_k$, and an achievable deadline
+$(t-a_k)+\theta_{k,i}+\delta_k\le\sigma_k$. The scheduler selects
+\begin{equation}
+ i^\star=\argmax_{i\in\mathcal C_k\ \text{eligible}}\ A_i+\gamma\,e^{-\ell(q_k,i)/\ell_0}-\eta\,\frac{\theta_{k,i}}{\delta_k},
+ \label{eq:select}
+\end{equation}
+and moves the job away from its origin only if the score gain exceeds a hysteresis $\theta_{\rm disp}$. After each
+placement, $A_{i^\star}$ is lowered in proportion to the share of capacity just used, so that jobs placed in the same
+tick do not all pick the same node.
+
+\paragraph{Migration}
+For a running job $k$ on an overloaded or stressed node $i$ (utilization above a threshold or normalized stress above a threshold), and
+neighbor $j\in\mathcal N(i)$ that is eligible, define gain $g_{ij}=A_j-A_i$ and cost $c_{ij}=\eta_m\,\theta^{\rm mig}_{ij}/\delta_k^{\rm rem}$,
+where $\theta^{\rm mig}_{ij}$ is the time to copy the job's memory state. The job migrates to $j^\star=\argmax_j g_{ij}-c_{ij}$ iff
+$g_{ij^\star}-c_{ij^\star}>\theta_{\rm mig}$. At most a fixed share of a node's jobs may migrate per tick. Work thus flows along attractiveness
+gradients, but only where the gain pays for the move.
+
+\begin{algorithm}[t]
+\caption{Graph RD scheduler: one tick at node set $\mathcal V$}\label{alg:rd}
+\begin{algorithmic}[1]
+\small
+\State \textbf{Measure} $s_i,\lambda_i,\sigma_i$; \textbf{exchange} $u_i,v_i,s_i$ with neighbors
+\State $u_i\leftarrow\max\{0,\,u_i+\Delta t\,\dot u_i\}$ \Comment{$\dot u_i$ from \eqref{eq:u}}
+\State $v_i\leftarrow\max\{0,\,v_i+\Delta t\,\dot v_i\}$ \Comment{$\dot v_i$ from \eqref{eq:v}}
+\State $A_i\leftarrow(u_i-\chi v_i)/S$
+\For{each stressed node $i$ and each movable job $k$ on $i$}
+  \State $j^\star\leftarrow\argmax_{j\in\mathcal N(i)\ \text{eligible}} (A_j-A_i)-c_{ij}$
+  \If{$(A_{j^\star}-A_i)-c_{ij^\star}>\theta_{\rm mig}$} \textbf{migrate} $k\to j^\star$ \EndIf
+\EndFor
+\For{each pending job $k$ in earliest-deadline-first order}
+  \State $\mathcal E_k\leftarrow$ eligible nodes in $\mathcal C_k$; \textbf{if} $\mathcal E_k=\emptyset$ \textbf{then} wait
+  \State $i^\star\leftarrow$ \eqref{eq:select}; \textbf{dispatch} $k\to i^\star$ if gain $>\theta_{\rm disp}$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+% ======================================================================================
+\section{Analysis}\label{sec:analysis}
+Let $d_{\max}=\max_i d_i\le1$ (after normalization in~\eqref{eq:weights}), $D_{\max}=\max\{D_u,D_v\}$,
+$\delta_{\max}=\max\{\delta_u,\delta_v\}$, and assume $s_i\in[0,1]$, $\lambda_i\in[0,1)$, $\sigma_i\in[0,\sigma_{\max}]$.
+
+\begin{proposition}[Non-negativity and boundedness]\label{prop:invariance}
+For initial data $u(0),v(0)\ge0$, the solution of~\eqref{eq:u}--\eqref{eq:v} stays non-negative for all $t\ge0$ and
+\begin{gather*}
+ u_i(t)\le\max\{\|u(0)\|_\infty,\bar u\},\quad \bar u=\frac{\rho_u/\kappa+\eta_u}{\delta_u},\\
+ v_i(t)\le\max\{\|v(0)\|_\infty,\bar v\},\quad \bar v=\frac{\rho_v U+\sigma_{\max}}{\delta_v},
+\end{gather*}
+with $U=\max\{\|u(0)\|_\infty,\bar u\}$.
+\end{proposition}
+\begin{IEEEproof}[Proof sketch]
+The reaction terms are quasi-positive: $f(0,v)=\eta_u\lambda_i\ge0$ and $g(u,0)=\rho_vu_i+\sigma_i\ge0$, and $-\mb L$ has
+non-negative off-diagonal entries, so the non-negative orthant is invariant. For the upper bound, at a node $i^\ast$
+where $u$ attains its maximum $m(t)$, $-D_u(\mb Lu)_{i^\ast}=D_u\sum_jw_{i^\ast j}(u_j-m)\le0$, and
+$h(u)/(1+v)\le1/\kappa$, hence $D^+m\le\rho_u/\kappa+\eta_u-\delta_um$ and $m(t)\le\max\{m(0),\bar u\}$ by comparison. The bound for $v$
+follows in the same way using $u\le U$. 
+\end{IEEEproof}
+
+\begin{proposition}[Explicit discretization]\label{prop:dt}
+The explicit Euler scheme with step $\Delta t$ in Algorithm~\ref{alg:rd} preserves non-negativity if
+$\Delta t\,(D_{\max}d_{\max}+\delta_{\max})\le1$.
+\end{proposition}
+\begin{IEEEproof}[Proof sketch]
+The Euler update of $u_i$ is $u_i^+=u_i\big(1-\Delta t(D_ud_i+\delta_u)\big)+\Delta t\,D_u\sum_jw_{ij}u_j+\Delta t\,[\rho_us_ih(u_i)/(1+v_i)+\eta_u\lambda_i]$.
+All terms are non-negative when the coefficient of $u_i$ is non-negative; the same holds for $v_i$.
+\end{IEEEproof}
+
+\begin{remark}
+The clipping $\max\{0,\cdot\}$ in Alg.~\ref{alg:rd} is therefore inactive under Prop.~\ref{prop:dt} and serves only as a safeguard.
+\end{remark}
+
+\subsection{Pattern formation on graphs}
+Consider homogeneous inputs $(s,\lambda,\sigma)$ and a homogeneous steady state $(u^\ast,v^\ast)$ with Jacobian
+$\mb J=\begin{bmatrix}f_u&f_v\\g_u&g_v\end{bmatrix}$, where
+\begin{gather*}
+f_u=\frac{\rho_u s\,h'(u^\ast)}{1+v^\ast}-\delta_u,\quad f_v=-\frac{\rho_u s\,h(u^\ast)}{(1+v^\ast)^2},\\
+g_u=\rho_v,\quad g_v=-\delta_v,\quad h'(u)=\frac{2u}{(1+\kappa u^2)^2}.
+\end{gather*}
+Let $\mb L\phi_k=\Lambda_k\phi_k$. Perturbations along $\phi_k$ evolve with $\mb J-\Lambda_k\,\mathrm{diag}(D_u,D_v)$ (see~\cite{nakao2010turing}).
+
+\begin{proposition}[Graph Turing instability]\label{prop:turing}
+Assume $\mathrm{tr}\,\mb J<0$ and $\det\mb J>0$ (stable without diffusion). The homogeneous state is unstable on $\mathcal G$ iff
+for some $\Lambda_k>0$
+\[
+ q(\Lambda_k):=D_uD_v\Lambda_k^2-(D_vf_u+D_ug_v)\Lambda_k+\det\mb J<0 .
+\]
+A necessary condition is $D_vf_u+D_ug_v>0$ and $(D_vf_u+D_ug_v)^2>4D_uD_v\det\mb J$; the unstable band is the interval between the roots of $q$, and the
+instability is realized if at least one Laplacian eigenvalue falls into it.
+\end{proposition}
+\begin{IEEEproof}[Proof sketch]
+For mode $k$ the characteristic polynomial of $\mb J-\Lambda_k\mathrm{diag}(D_u,D_v)$ has trace
+$\mathrm{tr}\,\mb J-(D_u+D_v)\Lambda_k<0$ and determinant $q(\Lambda_k)$; a root with positive real part exists iff $q(\Lambda_k)<0$.
+\end{IEEEproof}
+
+\begin{remark}[Design guidance]
+Self-enhancement $f_u>0$ and $D_v>D_u$ are necessary. With the normalized Laplacian ($\Lambda_k\le2$), the band must reach
+down to the nonzero part of the spectrum, which requires moderately large $D_v/D_u$; this is why the Turing preset in our
+code has $D_v/D_u=80$ and a smaller $\Delta t$ (Prop.~\ref{prop:dt}). Real deployments have heterogeneous inputs, so no homogeneous steady state exists;
+we use Prop.~\ref{prop:turing} as design guidance and study both regimes empirically (``default'' smoothing regime vs.\ ``Turing'' preset).
+\end{remark}
+
+\subsection{Complexity and communication}
+Each tick, node $i$ sends $(u_i,v_i,s_i,\text{free capacity})$ to its $d_i^{\#}=|\mathcal N(i)|$ neighbors:
+$O(d^{\#}_i)$ messages and $O(d_i^{\#})$ arithmetic per field update, so $O(1)$ per node on bounded-degree topologies and
+$O(|\mathcal E|)=O(Nd^{\#}_{\max})$ in total. A dispatch decision evaluates $|\mathcal C_k|\le d_o^{\#}+1$ candidates when $h{=}1$. A waiting job that widens its
+search to $h$ hops needs the state of its $h$-hop ball; we count these as extra messages at the origin, once per origin
+and tick. Capping $h$ at $h_{\max}$ keeps this cost independent of $N$, at the price of jobs that cannot find capacity
+within $h_{\max}$ hops; Table~\ref{tab:radius} quantifies the trade-off.
+In contrast, a centralized scheduler receives $N$ state reports per tick (the controller is an $O(N)$ bottleneck), and a
+MILP over $K$ pending jobs and $N$ nodes has $KN$ binary variables with worst-case exponential solve time.
+Multi-agent RL adds training cost and, depending on the architecture, messages between agents. Our learning baseline
+(MARL-lite, Sec.~\ref{sec:eval}) is a parameter-shared linear Q-learner that sends no messages at run time; the overhead
+comparison refers to this variant only, not to actor--critic methods such as MAPPO or value-factorization methods
+such as QMIX.
+The scheme assumes a bounded-degree topology; for hub-dominated topologies (e.g., scale-free), the hub's degree dominates the per-node cost (Sec.~\ref{sec:eval}).
+
+% ======================================================================================
+\section{Experimental Setup}\label{sec:eval}
+\subsection{Simulator}
+We use a discrete-time simulator (open-sourced with this paper) of $N$ nodes connected by a weighted graph. Per tick: arrivals
+become pending, the scheduler migrates and places jobs, then jobs progress (throttled above $T^{\rm crit}$), power, emissions
+and temperature are updated with the models of Sec.~\ref{sec:model}. Resources are reserved from dispatch time; migration pauses a job while its
+memory state is copied; data transfer and migration energy is charged to the destination's carbon intensity.
+Job metrics are computed over jobs arriving before the last 20\% of the horizon, to avoid truncation effects.
+
+\subsection{Workload, carbon and network data}
+All results in this paper use \emph{synthetic} inputs generated by the simulator, so that every factor (load, topology,
+noise, staleness, size) can be varied in a controlled way. The generators are as follows.
+\begin{itemize}
+\item \textbf{Topology.} $N$ sites placed uniformly in the unit square; the default Geo-kNN graph connects each
+site to its 4 nearest neighbors plus a minimum spanning tree (to guarantee connectivity). Link latency is
+$2+60\,d_{ij}$\,ms (distance $d_{ij}$, $\pm20\%$ jitter); ring, grid, small-world and scale-free graphs are used in
+Sec.~\ref{sec:sens}.
+\item \textbf{Sites.} 512 vCPU and 2048\,GB per site ($\pm30\%$ heterogeneity); power $P=P^{\rm idle}+(P^{\max}-P^{\rm idle})\rho$
+with 10\,W per vCPU at full load and $P^{\rm idle}=0.4P^{\max}$; PUE $1.1+0.02\max(0,T^{\rm amb}-18)$; ambient
+temperature 12--30\,$^\circ$C with a $\pm6\,^\circ$C daily cycle shifted by site position (time zone).
+\item \textbf{Carbon intensity.} Each site has a base intensity drawn from 80--650\,gCO$_2$/kWh, a diurnal swing of
+17--35\% with a site-dependent phase, and 5\% AR(1) noise.
+\item \textbf{Workload.} Poisson arrivals whose rate is set so that offered CPU load equals the target (0.6, 0.8, 0.9;
+0.8 is the headline), modulated by a follow-the-sun daily cycle and concentrated on a few origin sites (Zipf exponent
+0.8). Job sizes are log-normal (median 4 vCPU, at most 64; 2--6\,GB per vCPU) and durations log-normal (median 12
+ticks, at most 360). Input data (median 50\,GB) sits at the origin with probability 0.6, otherwise within 2 hops.
+SLA classes 0/1/2 (30/50/20\%) have deadlines of $2\times$, $4\times$ and $10\times$ the duration plus 2 ticks; class 0 is
+latency-sensitive with a path-latency bound drawn from 25--80\,ms.
+\end{itemize}
+The code contains loaders for the Google Borg 2019 trace~\cite{borg2019trace,verma2015borg}, generic job traces such as
+the Alibaba GPU trace~\cite{alibaba2026gpu}, long-format carbon-intensity CSVs and a power/thermal calibration from M100
+ExaData~\cite{m100exadata}; these trace-driven runs are left for future work (Sec.~\ref{sec:discussion}). Power and
+thermal constants are therefore plausible defaults, not calibrated values.
+
+\subsection{Baselines}
+\textbf{Local} (no migration), \textbf{RoundRobin}, \textbf{LeastLoaded} (global), \textbf{CarbonGreedy} (lowest observed carbon intensity among feasible nodes),
+\textbf{DiffLB} (diffusion load balancing~\cite{cybenko1989dynamic}, i.e., our dispatch/migration layer driven by $A_i=1-\rho_i$),
+\textbf{MARL-lite} (parameter-shared linear Q-learning with decentralized execution, trained for 3 episodes before evaluation; a light-weight learning baseline, not a state-of-the-art MARL method),
+and \textbf{MILP} (centralized batch assignment with global information, solved with HiGHS under a 1\,s time limit and 2\% gap per solve,
+in batches of up to 100 deadline-ordered jobs and up to 5 batches per tick; jobs with no feasible node are left out of the model). All schedulers use the same capacity, latency and deadline
+feasibility filters; the thermal filter is enabled for RD and MILP, and for all methods in the ``fairness'' run (Table~\ref{tab:fair}).
+
+\subsection{Metrics}
+SLA violation rate; P95 response time; carbon per delivered core-hour (g/core-h) and total (kg); thermal-violation fraction (node-ticks with
+$T>T^{\rm crit}$); load imbalance (coefficient of variation of utilization); migrations per job; scheduling wall-clock per tick; and
+messages per tick at the busiest entity (node or controller). Unless stated otherwise, results are mean$\pm$std over 10 seeds (seed 0--9; workload, topology and environment all
+depend on the seed); $\dagger$ marks a significant difference from RD in a paired Wilcoxon signed-rank test ($p<0.05$).
+Scheduling time is single-threaded Python wall-clock on a laptop; for RD the simulator runs the
+decisions of all $N$ nodes one after another, so the per-node time is the reported value divided by $N$.
+
+\begin{table}[t]
+\centering
+\caption{Default parameters.}\label{tab:params}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{0.52\columnwidth}p{0.42\columnwidth}@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Nodes $N$; topology & 32; Geo-kNN ($k{=}4$ + MST) \\
+Tick; horizon & 60\,s; 1440 ticks (24\,h) \\
+$D_u,D_v,\rho_u,\kappa,\eta_u,\delta_u$ & 0.05, 0.6, 1.6, 1, 0.2, 0.5 \\
+$\rho_v,\delta_v,\omega_c,\omega_T,\omega_N,\chi$ & 0.5, 0.5, 0.4, 0.4, 0.2, 1 \\
+$\Delta t$ per tick & 0.5 \\
+Initial hops $h$; cap $h_{\max}$ & 1; 3 (+1 hop per 3 ticks waited) \\
+$\gamma,\eta,\theta_{\rm disp},\eta_m,\theta_{\rm mig}$ & 0.25, 0.5, 0.02, 0.5, 0.08 \\
+$T^{\rm crit}$; throttle $\varsigma$ & 85\,$^\circ$C; 0.7 \\
+Thermal $R$; $\tau$ & 11\,$^\circ$C/kW ($\pm10\%$); 600\,s \\
+Transfer energy & $2\times10^{-4}$\,kWh/GB \\
+Migration trigger & util.\ $>0.75$ or $\hat\sigma>0.8$ \\
+Migration cap & 15\% of a node's jobs per tick \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================================
+\section{Results}\label{sec:results}
+\subsection{Main comparison}
+Table~\ref{tab:main} compares all methods at the headline load of 0.8. RD has the lowest carbon per delivered core-hour,
+8.16\,g, which is 8.0\% below CarbonGreedy (8.87\,g), 8.3\% below DiffLB, 16.4\% below MILP and 25.2\% below LeastLoaded.
+Its SLA violation rate (0.055\%) is statistically indistinguishable from the MILP's (0.056\%, paired Wilcoxon $p=0.70$)
+and about a third of CarbonGreedy's and DiffLB's. MILP has the best P95 response time (72.6 vs.\ 80.8 ticks for RD,
+significant); the difference between RD and LeastLoaded or DiffLB is not significant. RD and MILP have no thermal
+violations; the other methods, which do not use the thermal filter here, spend 9--20\% of node-ticks above
+$T^{\rm crit}$. RD needs about 25 messages per tick at the busiest node, against 143 at the controller of each centralized
+method, and 74\,ms of scheduling time per tick for all 32 nodes together (2.3\,ms per node), against 1.39\,s for the
+MILP. RD's utilization is less even than LeastLoaded's (CV 0.24 vs.\ 0.04): it is not a load balancer, and it deliberately
+concentrates work where the fields are favorable.
+\input{tables/tab_main.tex}
+
+Table~\ref{tab:load} repeats the comparison at loads 0.6 and 0.9. RD has the lowest carbon at every load (5.8\% below the
+next best method at 0.6, 6.3\% at 0.9). At 0.9 the MILP has fewer SLA violations than RD (0.29\% vs.\ 0.39\%), and RD in turn
+has fewer than DiffLB (0.56\%), LeastLoaded (0.73\%) and CarbonGreedy (0.92\%); LeastLoaded has the best P95 at this load
+(123 vs.\ 141 ticks for RD). MARL-lite is clearly the weakest decentralized method at all loads (0.9--4.8\% violations).
+
+Part of the gap to the heuristics comes from the thermal filter, which RD has and they lack. Table~\ref{tab:fair} gives
+the filter to every method. The baselines then have no thermal violations either, and their SLA violations drop, but RD
+still has the lowest carbon (4.9\% below CarbonGreedy, the next best) and fewer SLA violations than every baseline
+except the MILP, with which it is again on par. We regard Table~\ref{tab:fair} as the fair comparison.
+\input{tables/tab_fair.tex}
+\input{tables/tab_load.tex}
+
+\begin{figure*}[t]
+\centering
+\figor{fig_pareto}{0.75\textwidth}{}
+\caption{Carbon vs.\ SLA and thermal violations for all schedulers at load 0.8 (mean$\pm$std over 10 seeds). RD and MILP are the only methods with no thermal violations; among them RD has the lower carbon at the same SLA level.}\label{fig:pareto}
+\end{figure*}
+
+\subsection{Dynamics and pattern formation}
+Fig.~\ref{fig:conv} shows one 24\,h run. Methods without the thermal filter heat their hottest site to over 100\,$^\circ$C
+during the daily peak; RD holds the peak at about 83\,$^\circ$C, the critical temperature minus the 2\,$^\circ$C margin of
+the feasibility test. The spread of utilization under RD settles within the first hours and stays between that of the
+load balancers and that of the carbon-greedy and learning methods. Fig.~\ref{fig:snap} shows the fields on the network:
+the inhibitor is smoother than the carbon signal that drives it, because it diffuses faster than the activator, so the
+neighbors of a dirty or hot site are also made less attractive.
+
+Fig.~\ref{fig:turing} evaluates Prop.~\ref{prop:turing} on the Laplacian spectrum of the evaluated topology. With the
+default parameters none of the 5 homogeneous states examined is Turing-unstable: the default regime is a smoothing
+regime, in which the fields follow the inputs rather than form patterns of their own. With the Turing preset ($D_v/D_u=80$)
+one of 11 states has unstable modes. The preset gives slightly lower carbon (8.02\,g, Table~\ref{tab:ablation}) and half as
+many migrations, so self-organized patterns are not required for the method to work, but do not hurt it either.
+\begin{figure*}[t]
+\centering
+\figor{fig_convergence}{0.95\textwidth}{}
+\caption{Spread of utilization, cumulative emissions and peak temperature over 24\,h (seed 0, load 0.8). Cumulative emissions are not comparable across methods that complete different amounts of work; Table~\ref{tab:main} normalizes per core-hour.}\label{fig:conv}
+\end{figure*}
+\begin{figure*}[t]
+\centering
+\figor{fig_snapshots}{0.72\textwidth}{}
+\caption{Snapshots of carbon intensity, activator $u$, inhibitor $v$ and utilization on the network at four times (seed 0).}\label{fig:snap}
+\end{figure*}
+\begin{figure*}[t]
+\centering
+\figor{fig_turing_dispersion}{0.75\textwidth}{}
+\caption{Dispersion relation of the linearized graph dynamics over the Laplacian spectrum of the evaluated topology, for the default and Turing-preset parameters,
+at several homogeneous input levels $s$. Positive values indicate Turing-unstable modes (Prop.~\ref{prop:turing}).}\label{fig:turing}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\figor{fig_sensitivity}{0.8\textwidth}{}
+\caption{One-at-a-time sensitivity of RD to selected parameters (load 0.8, 5 seeds). Red solid: carbon per core-hour (left axis); blue dashed: SLA violations (right axis). The default setting gives 8.04\,g/core-h with these seeds.}\label{fig:sens}
+\end{figure*}
+
+\subsection{Ablation}
+\input{tables/tab_ablation.tex}
+Table~\ref{tab:ablation} removes one component at a time. The largest effects come from the decision layer and the
+transport terms. Without cost-aware moves the scheduler migrates almost nine times as often (0.62 vs.\ 0.07 migrations
+per job), and carbon rises by 10\% and SLA violations double. Removing diffusion or the locality term each raises carbon by
+5\%. Without the thermal filter, 18\% of node-ticks exceed $T^{\rm crit}$. Without the SLA filter, violations rise from
+0.055\% to 0.079\%.
+
+Three results are less expected. First, removing the inhibitor raises carbon by only 1.4\% (8.27 vs.\ 8.16\,g) and leaves SLA
+unchanged. Second, removing self-enhancement changes nothing measurable, which matches the analysis above: in the default
+regime the activator does not form patterns, so the nonlinear term is idle. Third, switching migration off \emph{lowers}
+carbon to 7.89\,g with the same SLA, so in this workload the energy cost of migrations outweighs their benefit and the
+current migration rule is too permissive. We discuss these points in Sec.~\ref{sec:discussion}.
+
+\input{tables/tab_scal.tex}
+\input{tables/tab_radius.tex}
+\input{tables/tab_topology.tex}
+\input{tables/tab_robust.tex}
+
+\subsection{Scalability and communication overhead}
+\begin{figure*}[t]
+\centering
+\figor{fig_scalability}{0.75\textwidth}{}
+\caption{Scheduling time per tick and messages at the busiest entity vs.\ number of nodes (horizon 4\,h, 5 seeds).}\label{fig:scal}
+\end{figure*}
+Table~\ref{tab:scal} and Fig.~\ref{fig:scal} vary $N$ from 16 to 1024. The busiest RD node handles 16, 28, 32 and 38
+messages per tick, a slow growth that comes from the escalation messages of waiting jobs and is bounded by $h_{\max}$; the
+controller of LeastLoaded and CarbonGreedy handles 80 to about 5000, growing linearly with $N$. The time one RD node spends
+per tick grows from 1.3 to 3.1\,ms. The total RD time in the table (3.1\,s at $N=1024$) is the simulator running all nodes
+one after another and would be spread over 1024 machines in a deployment. MILP needs 2.9\,s per tick at $N=64$ and was not
+run at larger sizes. At $N=1024$ RD's SLA violations (0.87\%) are close to LeastLoaded's (0.91\%) and CarbonGreedy's (0.80\%)
+and far below MARL-lite's (6.5\%).
+
+Table~\ref{tab:radius} shows the price of the $h_{\max}$ cap at $N=256$. Allowing waiting jobs to search further cuts SLA
+violations from 3.7\% ($h_{\max}=1$) to 0.015\% (no cap), but the busiest node's messages grow from 8 to 211. The default
+$h_{\max}=3$ sits in between (0.93\%, 33 messages); with $h_{\max}=4$, RD matches LeastLoaded's violation rate (0.58\% vs.\
+0.52\%) with 26 times fewer messages at the busiest entity. The cap is thus an explicit knob between SLA and communication,
+and its value should grow with the size of the network.
+
+\subsection{Topology, sensitivity and robustness}\label{sec:sens}
+\paragraph{Topology} On 64 nodes (Table~\ref{tab:topology}), RD has the lowest carbon on every topology and the lowest SLA
+violations on grid, Geo-kNN, small-world and scale-free graphs. The ring is the exception: with only two neighbors per
+node and a diameter of 32 hops, a job cannot find spare capacity within a few hops, and RD (2.94\%) and DiffLB (3.31\%) both
+violate more SLAs than the centralized LeastLoaded (1.86\%). On the scale-free graph the hub handles 73 messages per tick,
+more than twice the 33 of Geo-kNN, as the analysis predicts.
+
+\paragraph{Sensitivity} Fig.~\ref{fig:sens} varies one parameter at a time. $D_u$ and the number of substeps have no visible
+effect. A faster inhibitor ($D_v=1.0$) or stronger activation ($\rho_u=3.2$) lowers carbon and migrations. The migration
+threshold matters most: at $\theta_{\rm mig}=0$ the scheduler migrates 0.6 times per job and carbon rises to 8.77\,g; at
+$\theta_{\rm mig}=0.16$ migrations almost stop and carbon falls to 7.76\,g. Widening the initial neighborhood to 2 or 3 hops
+lowers carbon to 7.4\,g at the cost of more messages. The carbon weight behaves against intuition: $\omega_c=0$ and
+$\omega_c=0.2$ give lower carbon (7.90 and 7.86\,g) than the default 0.4, and $\omega_c=0.8$ gives more (8.62\,g), mainly
+because a stronger carbon signal triggers more migrations (0.19 per job). SLA violations stay at or below 0.13\% in every
+setting.
+
+\paragraph{Robustness} With neighbor state that is 1 to 5 ticks old, SLA violations rise from 0.055\% to 0.07\% and carbon
+by 0.5\%. Here a placement may be rejected at the destination because its true free capacity is lower than reported; the
+node then marks that destination full for the tick and tries the next best candidate (at most 3 attempts). With 50\%
+relative noise on the observed carbon intensity, RD's carbon rises by 1.2\% (8.16 to 8.26\,g) while CarbonGreedy's rises
+by 9.8\% (8.87 to 9.74\,g), since RD uses carbon only through a smoothed, diffused field. At an offered load of 1.0, RD
+violates 1.43\% of SLAs against 2.03\% for LeastLoaded and 2.69\% for CarbonGreedy.
+
+% ======================================================================================
+\section{Discussion and Limitations}\label{sec:discussion}
+\paragraph{What drives the results} The method's advantage over the heuristics is consistent across loads, topologies,
+seeds and noise levels, but the ablation and sensitivity results show that it is not explained by the carbon inhibitor
+alone. Removing the inhibitor costs 1.4\% carbon, and lowering the carbon weight to zero does not raise emissions. The
+components that matter most are the diffusion of the fields, the locality term, which keeps jobs near their data and
+avoids transfer energy, and the cost test on every move. Thermal and congestion stress, which are part of the inhibitor,
+also steer work away from hot sites with higher PUE. A second finding is that, in this workload, the default migration
+rule moves too much work. A higher threshold, or no migration at all, gives lower carbon at the same SLA. A
+cleaner attribution needs experiments that switch off the carbon, thermal and congestion parts of the inhibitor
+separately, and real carbon traces in which intensity and temperature are not generated independently.
+
+\paragraph{When it does not work} Sparse topologies with a large diameter (the ring) limit how far a local decision can
+see; a hard cap on the search radius trades SLA for messages (Table~\ref{tab:radius}); hubs concentrate messages; and a
+too-small migration threshold causes thrashing.
+
+\paragraph{Limitations} (i) All inputs are synthetic. The workload, carbon and ambient models are plausible but not drawn
+from traces, and the power and thermal constants are not calibrated; the trace and calibration loaders in the code are
+not yet used. (ii) The thermal and network models are simplified (first-order RC; no explicit link contention). (iii) The
+Turing analysis assumes homogeneous inputs. (iv) Constant per-node messaging assumes bounded degree, a bounded search
+radius and a synchronous exchange per tick; decision times were measured with all nodes simulated sequentially in one
+process. (v) The learning baseline is light-weight and does not represent current MARL methods. (vi) Unlike MILP, the method
+has no optimality guarantee.
+
+\paragraph{Practical deployment} The natural granularity for the fields is a site or a large cluster: per-server fields would
+make the graph large and noisy, while per-site fields match the network over which carbon and latency actually differ.
+Inside a site, a conventional scheduler (e.g., the Kubernetes scheduler) would keep placing pods on machines, and the RD
+layer would only decide which site receives a job or a migration, acting as a filter or scoring plugin at the site level.
+The neighbor exchange is a few numbers per neighbor and tick and can be piggybacked on existing health checks. Our
+staleness experiment suggests that delayed or lost updates degrade the result gracefully, provided the destination
+re-checks capacity before accepting a job, but an asynchronous protocol remains to be implemented and tested.
+
+\section{Conclusion}\label{sec:conclusion}
+We introduced a graph reaction--diffusion scheduler in which an activator field and a carbon--thermal inhibitor field diffuse over the real
+datacenter network to produce decentralized, carbon-aware and SLA-constrained placement and migration decisions. We showed invariance and
+step-size properties and graph Turing conditions, and evaluated the method against heuristic, optimization and learning baselines.
+In simulation it emits 5--8\% less carbon per core-hour than the best heuristic and about 16\% less than a centralized MILP at the
+same SLA level, with no thermal violations and with per-node messages that grow only from 16 to 38 between 16 and 1024 nodes.
+Future work includes trace-driven evaluation with real carbon and workload data, separating the effect of each inhibitor input,
+a stricter migration rule, asynchronous message passing, cross-diffusion terms~\cite{villar2025designing},
+temporal (deferral) shifting, and forecast-informed inputs.
+
+\section*{Data and Code Availability}
+The simulator and experiment code are available from the authors on request. All tables and figures are regenerated by \texttt{experiments/make\_tables.py} and \texttt{experiments/make\_figures.py}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

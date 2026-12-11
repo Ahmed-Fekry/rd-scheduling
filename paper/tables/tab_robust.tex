@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Robustness of RD to stale neighbor information (delay in ticks) and to relative noise on the observed carbon intensity (load 0.8, 10 seeds).}
+\label{tab:robust}
+\footnotesize
+\resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
+\begin{tabular}{llccc}
+\toprule
+Perturbation & Value & SLA viol. (\%) & Carbon (g/core-h) & Therm. (\%) \\
+\midrule
+Delay (ticks) & 0 & 0.05$\pm$0.05 & 8.16$\pm$0.85 & 0.00$\pm$0.00 \\
+ & 1 & 0.07$\pm$0.05 & 8.20$\pm$0.86 & 0.00$\pm$0.00 \\
+ & 2 & 0.07$\pm$0.05 & 8.19$\pm$0.86 & 0.00$\pm$0.00 \\
+ & 5 & 0.07$\pm$0.05 & 8.20$\pm$0.86 & 0.00$\pm$0.00 \\
+\midrule
+Carbon noise & 0 & 0.05$\pm$0.05 & 8.16$\pm$0.85 & 0.00$\pm$0.00 \\
+ & 0.1 & 0.05$\pm$0.05 & 8.18$\pm$0.86 & 0.00$\pm$0.00 \\
+ & 0.3 & 0.06$\pm$0.06 & 8.21$\pm$0.86 & 0.00$\pm$0.00 \\
+ & 0.5 & 0.06$\pm$0.06 & 8.26$\pm$0.87 & 0.00$\pm$0.00 \\
+\bottomrule
+\end{tabular}}
+\end{table}

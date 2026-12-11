@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Scalability: scheduling wall-clock per tick (ms) / messages per tick at the busiest entity, vs.\ number of nodes $N$ (horizon 4\,h, 5 seeds). The simulator executes the decisions of all $N$ RD nodes sequentially, so the per-node row is the time one node spends. MILP is not run above $N=64$.}
+\label{tab:scal}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Method & $N=16$ & $N=64$ & $N=256$ & $N=1024$ \\
+\midrule
+LeastLoaded & 7.0/80 & 28.1/316 & 142.9/1266 & 902.5/5012 \\
+CarbonGreedy & 8.4/80 & 38.3/314 & 221.6/1251 & 1666.4/4913 \\
+MARL-lite & 21.8/8 & 123.7/8 & 929.4/8 & 3952.7/9 \\
+MILP & 576.0/80 & 2864.8/315 & n/a & n/a \\
+RD & 20.4/16 & 97.7/28 & 688.4/32 & 3133.7/38 \\
+RD, per node & 1.27/-- & 1.53/-- & 2.69/-- & 3.06/-- \\
+\bottomrule
+\end{tabular}}
+\end{table}

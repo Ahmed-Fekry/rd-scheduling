@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{Main comparison at load 0.8 (mean$\pm$std over 10 seeds; best in bold; $\dagger$: significantly different from RD, paired Wilcoxon, $p<0.05$).}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\resizebox{\ifdim\width>\textwidth \textwidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Method & SLA viol. (\%) & P95 resp. (ticks) & Carbon (g/core-h) & Therm. viol. (\%) & Load CV & Migr./job & Max msgs/tick \\
+\midrule
+Local & 18.38$\pm$1.60$^\dagger$ & 110.6$\pm$5.9$^\dagger$ & 9.77$\pm$0.98$^\dagger$ & 9.07$\pm$1.84$^\dagger$ & 0.542$\pm$0.011$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 0.0$\pm$0.0$^\dagger$ \\
+RoundRobin & 0.19$\pm$0.07$^\dagger$ & 84.6$\pm$8.4 & 10.69$\pm$1.02$^\dagger$ & 17.26$\pm$5.04$^\dagger$ & 0.096$\pm$0.007$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.7$^\dagger$ \\
+LeastLoaded & 0.35$\pm$0.07$^\dagger$ & 76.0$\pm$4.4 & 10.91$\pm$1.02$^\dagger$ & 15.75$\pm$4.31$^\dagger$ & \textbf{0.044$\pm$0.001$^\dagger$} & 0.000$\pm$0.000$^\dagger$ & 143.1$\pm$2.7$^\dagger$ \\
+CarbonGreedy & 0.16$\pm$0.08$^\dagger$ & 91.8$\pm$13.0$^\dagger$ & 8.87$\pm$0.95$^\dagger$ & 20.33$\pm$5.08$^\dagger$ & 0.223$\pm$0.028 & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.7$^\dagger$ \\
+DiffLB & 0.18$\pm$0.04$^\dagger$ & 79.1$\pm$5.9 & 8.90$\pm$0.88$^\dagger$ & 17.21$\pm$4.45$^\dagger$ & 0.102$\pm$0.027$^\dagger$ & 0.148$\pm$0.012$^\dagger$ & 25.3$\pm$3.1 \\
+MARL-lite & 3.12$\pm$1.39$^\dagger$ & 123.7$\pm$8.0$^\dagger$ & 9.26$\pm$0.96$^\dagger$ & 13.85$\pm$4.09$^\dagger$ & 0.309$\pm$0.037$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & \textbf{8.0$\pm$0.7$^\dagger$} \\
+MILP & 0.06$\pm$0.02 & \textbf{72.6$\pm$7.9$^\dagger$} & 9.76$\pm$0.91$^\dagger$ & 0.00$\pm$0.00 & 0.315$\pm$0.021$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.8$^\dagger$ \\
+RD & \textbf{0.05$\pm$0.05} & 80.8$\pm$11.6 & \textbf{8.16$\pm$0.85} & 0.00$\pm$0.00 & 0.243$\pm$0.019 & 0.070$\pm$0.022 & 24.9$\pm$3.1 \\
+\bottomrule
+\end{tabular}}
+\end{table*}

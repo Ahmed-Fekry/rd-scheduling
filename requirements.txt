@@ -1,0 +1,8 @@
+numpy>=1.24
+scipy>=1.9          # scipy.optimize.milp is required for the MILP baseline
+pandas>=1.5
+networkx>=3.0
+matplotlib>=3.7
+pyyaml>=6
+pyarrow>=12         # only needed to read parquet traces
+pytest>=7           # only for tests
