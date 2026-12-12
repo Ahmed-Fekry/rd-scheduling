@@ -25,7 +25,10 @@ class Scenario:
     trace_colmap: dict = field(default_factory=dict)
     trace_kwargs: dict = field(default_factory=dict)   # forwarded to generic_trace_jobs (cpu_scale, origin_col, ...)
     carbon_csv: str = ""               # optional real carbon-intensity file (see environment.load_carbon_csv)
-    carbon_regions: list = field(default_factory=list)
+    carbon_regions: list = field(default_factory=list)  # zones to use; tiled over the nodes if shorter than n_nodes
+    carbon_day0: str = ""              # first simulated day for seed 0 (default: start of the file)
+    carbon_day_step: int = 0           # seed s starts carbon_day0 + s * carbon_day_step days (different real days per seed)
+    carbon_shuffle: bool = True        # seed-dependent assignment of zones to nodes
     env: dict = field(default_factory=dict)            # EnvConfig overrides (e.g. fitted from M100)
     sim: dict = field(default_factory=dict)            # SimConfig overrides (obs_noise, ...)
     zipf: float = 0.8
@@ -37,7 +40,15 @@ def build_world(sc: Scenario, seed: int):
     ecfg = EnvConfig(**sc.env)
     carbon = None
     if sc.carbon_csv:
-        carbon = load_carbon_csv(sc.carbon_csv, sc.carbon_regions, sc.tick_s, sc.horizon)
+        zones = list(sc.carbon_regions)
+        node_zones = [zones[i % len(zones)] for i in range(topo.n)]          # each zone hosts about n/len(zones) sites
+        if sc.carbon_shuffle:
+            node_zones = list(np.random.default_rng(seed + 777).permutation(node_zones))
+        start = None
+        if sc.carbon_day0:
+            start = pd.Timestamp(sc.carbon_day0) + pd.Timedelta(days=sc.carbon_day_step * seed)
+        path = sc.carbon_csv if os.path.isabs(sc.carbon_csv) else os.path.join(os.path.dirname(__file__), "..", sc.carbon_csv)
+        carbon = load_carbon_csv(path, node_zones, sc.tick_s, sc.horizon, start=start)
     env = Environment(topo.n, sc.horizon, sc.tick_s, topo.coords, ecfg, seed=seed, carbon=carbon)
     if sc.trace == "synthetic":
         jobs = synthetic_jobs(topo, env, sc.horizon, sc.tick_s, sc.load, seed, sc.zipf, p_local=sc.p_local)

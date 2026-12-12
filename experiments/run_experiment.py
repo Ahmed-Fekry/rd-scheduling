@@ -165,7 +165,24 @@ def exp_radius(cfg, jobs):
     _run_all(tasks, jobs, "radius")
 
 
-EXPS = dict(radius=exp_radius, fair=exp_fair, main=exp_main, scal=exp_scal, topo=exp_topo, ablation=exp_ablation, sens=exp_sens,
+def exp_realcarbon(cfg, jobs):
+    """Main comparison at the headline load with real hourly carbon intensity (13 grid zones, 2021) instead of the
+    synthetic profiles; each seed uses a different real day.  Also repeats the fairness run (thermal filter for
+    every baseline) on the same inputs."""
+    c = cfg["realcarbon"]
+    sc = _sc(cfg, carbon_csv=c["carbon_csv"], carbon_regions=c["zones"], carbon_day0=c["day0"],
+             carbon_day_step=c["day_step"])
+    tasks = []
+    for s in cfg["schedulers"]:
+        for seed in cfg["seeds"]:
+            tasks.append((sc, s, seed, {}, {"exp": "realcarbon"}))
+    for s in [x for x in cfg["schedulers"] if x not in ("MILP", "RD")]:
+        for seed in cfg["seeds"]:
+            tasks.append((sc, s, seed, {"thermal_all": True}, {"exp": "realcarbon_fair"}))
+    _run_all(tasks, jobs, "realcarbon")
+
+
+EXPS = dict(realcarbon=exp_realcarbon, radius=exp_radius, fair=exp_fair, main=exp_main, scal=exp_scal, topo=exp_topo, ablation=exp_ablation, sens=exp_sens,
             robust=exp_robust, turing=exp_turing)
 
 

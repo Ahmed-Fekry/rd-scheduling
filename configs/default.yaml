@@ -27,6 +27,12 @@ scenario:                       # -> experiments.common.Scenario
   # --- parameters calibrated from M100 ExaData (see tools/calibrate_m100.py) ------------------
   # env: {idle_frac: 0.35, r_th: 9.5, w_per_core_max: 8.0}
 
+realcarbon:                     # main comparison with real hourly carbon intensity (see data/README.md)
+  carbon_csv: data/carbon_intensity_2021_hourly.csv
+  zones: [AUS_QLD, BPAT, CISO, DE, ERCO, ES, FPL, ISNE, NL, NYISO, PJM, PL, SE]
+  day0: "2021-01-15"            # seed s simulates 24 h starting day0 + s * day_step days
+  day_step: 35                  # seeds 0..9 cover Jan to Nov 2021
+
 main:
   loads: [0.6, 0.8, 0.9]        # load sweep for the main comparison (headline table uses scenario.load)
 

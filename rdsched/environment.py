@@ -88,12 +88,13 @@ class Environment:
 
 
 def load_carbon_csv(path: str, regions: list[str], tick_s: float, horizon: int,
-                    time_col="datetime", region_col="zone", value_col="carbon_intensity") -> np.ndarray:
+                    time_col="datetime", region_col="zone", value_col="carbon_intensity", start=None) -> np.ndarray:
     """Load a long-format carbon-intensity CSV (e.g. exported from Electricity Maps / WattTime / grid operators)
-    and resample to (horizon, len(regions)) at `tick_s` resolution.  Column names are configurable."""
+    and resample to (horizon, len(regions)) at `tick_s` resolution.  Column names are configurable.
+    `start` (anything pd.Timestamp accepts) selects where the simulated horizon begins; default: first timestamp."""
     df = pd.read_csv(path, parse_dates=[time_col])
     out = np.zeros((horizon, len(regions)))
-    t0 = df[time_col].min()
+    t0 = pd.Timestamp(start) if start is not None else df[time_col].min()
     for k, r in enumerate(regions):
         s = df[df[region_col] == r].set_index(time_col)[value_col].sort_index()
         secs = (s.index - t0).total_seconds().values
