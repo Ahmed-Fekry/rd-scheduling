@@ -167,18 +167,30 @@ def exp_radius(cfg, jobs):
 
 def exp_realcarbon(cfg, jobs):
     """Main comparison at the headline load with real hourly carbon intensity (13 grid zones, 2021) instead of the
-    synthetic profiles; each seed uses a different real day.  Also repeats the fairness run (thermal filter for
-    every baseline) on the same inputs."""
+    synthetic profiles; each seed uses a different real day.  Repeated for every workload listed under
+    realcarbon.workloads (synthetic jobs and real traces), with the fairness variant (thermal filter for every
+    baseline) on the same inputs.  Workloads whose files are missing are skipped with a message."""
     c = cfg["realcarbon"]
-    sc = _sc(cfg, carbon_csv=c["carbon_csv"], carbon_regions=c["zones"], carbon_day0=c["day0"],
-             carbon_day_step=c["day_step"])
+    base = dict(carbon_csv=c["carbon_csv"], carbon_regions=c["zones"], carbon_day0=c["day0"],
+                carbon_day_step=c["day_step"])
+    if c.get("env"):
+        base["env"] = c["env"]
     tasks = []
-    for s in cfg["schedulers"]:
-        for seed in cfg["seeds"]:
-            tasks.append((sc, s, seed, {}, {"exp": "realcarbon"}))
-    for s in [x for x in cfg["schedulers"] if x not in ("MILP", "RD")]:
-        for seed in cfg["seeds"]:
-            tasks.append((sc, s, seed, {"thermal_all": True}, {"exp": "realcarbon_fair"}))
+    for wname, w in c.get("workloads", {"synthetic": {}}).items():
+        w = dict(w)
+        probe = w.get("trace_path", "")
+        if probe:
+            p = probe.format(day=w.get("trace_day0", 1)) if "{day}" in probe else probe
+            if not os.path.exists(os.path.join(os.path.dirname(__file__), "..", p)):
+                print(f"[realcarbon] skipping workload {wname}: {p} not found", flush=True)
+                continue
+        sc = _sc(cfg, **base, **w)
+        for s in cfg["schedulers"]:
+            for seed in cfg["seeds"]:
+                tasks.append((sc, s, seed, {}, {"exp": "realcarbon", "workload": wname}))
+        for s in [x for x in cfg["schedulers"] if x not in ("MILP", "RD")]:
+            for seed in cfg["seeds"]:
+                tasks.append((sc, s, seed, {"thermal_all": True}, {"exp": "realcarbon_fair", "workload": wname}))
     _run_all(tasks, jobs, "realcarbon")
 
 

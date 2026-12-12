@@ -1,8 +1,10 @@
 @echo off
 REM ============================================================================
-REM  Main comparison (and fairness run) with REAL hourly carbon intensity
-REM  (13 grid zones, 2021, see data\README.md).  Writes results\realcarbon.csv,
-REM  then rebuilds the tables and figures.  Expect a few hours.
+REM  Main comparison (and fairness run) on REAL data: hourly carbon intensity of
+REM  13 grid zones (2021), power/thermal constants fitted from M100 ExaData, and
+REM  three workloads: synthetic, Alibaba 2018 and Google Borg 2019 jobs.
+REM  Writes results\realcarbon.csv, then rebuilds the tables and figures.
+REM  Expect about 6-10 hours.
 REM  Keep the laptop plugged in and stop it from sleeping.  Do not close this window.
 REM ============================================================================
 cd /d "%~dp0"

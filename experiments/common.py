@@ -24,6 +24,8 @@ class Scenario:
     trace_path: str = ""               # for borg2019 / generic (CSV or parquet)
     trace_colmap: dict = field(default_factory=dict)
     trace_kwargs: dict = field(default_factory=dict)   # forwarded to generic_trace_jobs (cpu_scale, origin_col, ...)
+    trace_day0: int = 1                # if trace_path contains "{day}": seed s reads day trace_day0 + s mod trace_n_days
+    trace_n_days: int = 7
     carbon_csv: str = ""               # optional real carbon-intensity file (see environment.load_carbon_csv)
     carbon_regions: list = field(default_factory=list)  # zones to use; tiled over the nodes if shorter than n_nodes
     carbon_day0: str = ""              # first simulated day for seed 0 (default: start of the file)
@@ -58,7 +60,12 @@ def build_world(sc: Scenario, seed: int):
             df = borg2019_pairs(raw, sc.trace_colmap or None)
             kw = dict(sclass_col="sclass"); kw.update(sc.trace_kwargs)
         else:
-            df = load_trace_table(sc.trace_path, sc.trace_colmap)
+            path = sc.trace_path
+            if "{day}" in path:
+                path = path.format(day=sc.trace_day0 + seed % sc.trace_n_days)
+            if not os.path.isabs(path):
+                path = os.path.join(os.path.dirname(__file__), "..", path)
+            df = load_trace_table(path, sc.trace_colmap)
             kw = dict(sc.trace_kwargs)
         jobs = generic_trace_jobs(df, topo, env, sc.horizon, sc.tick_s, sc.load, seed, **kw)
     return topo, env, jobs

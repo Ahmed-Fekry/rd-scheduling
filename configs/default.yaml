@@ -32,6 +32,17 @@ realcarbon:                     # main comparison with real hourly carbon intens
   zones: [AUS_QLD, BPAT, CISO, DE, ERCO, ES, FPL, ISNE, NL, NYISO, PJM, PL, SE]
   day0: "2021-01-15"            # seed s simulates 24 h starting day0 + s * day_step days
   day_step: 35                  # seeds 0..9 cover Jan to Nov 2021
+  env: {idle_frac: 0.191, w_per_core_max: 2.28, r_th: 34.16}   # fitted from M100 ExaData 2020-04 (tools/calibrate_m100_ipmi.py)
+  workloads:                    # each is run with the same real carbon data
+    synthetic: {}
+    alibaba2018:                # see tools/prepare_alibaba.py; seed s uses trace day 1 + s mod 7
+      trace: generic
+      trace_path: "data/alibaba2018/day{day}.csv.gz"
+      trace_kwargs: {cpu_scale: 1.0, mem_scale: 1.0}
+    borg2019:                   # see tools/borg2019_export.sql and tools/prepare_borg.py; seed s uses day 1 + s mod 7
+      trace: generic
+      trace_path: "data/borg2019/day{day}.csv.gz"
+      trace_kwargs: {cpu_scale: 1.0, mem_scale: 1.0, sclass_col: sclass}
 
 main:
   loads: [0.6, 0.8, 0.9]        # load sweep for the main comparison (headline table uses scenario.load)
