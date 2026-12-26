@@ -1,24 +1,33 @@
 \begin{table*}[t]
 \centering
-\caption{Ablation of the proposed scheduler.}
+\caption{Ablation at load 0.8 (10 runs). $\Delta$: change of carbon relative to RD. $\dagger$: differs from RD ($p<0.05$). Middle block: the same decision layer with the evolved fields replaced by the current local inputs. Bottom block: live migration, which the first version of the method used (Sec.~\ref{sec:journey}).}
 \label{tab:ablation}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
+\setlength{\tabcolsep}{4pt}
 \resizebox{\ifdim\width>\textwidth \textwidth\else\width\fi}{!}{%
-\begin{tabular}{lcccccc}
+\begin{tabular}{lcccccccc}
 \toprule
-RD variant & SLA viol. (\%) & P95 resp. (ticks) & Carbon (g/core-h) & Therm. viol. (\%) & Load CV & Migr./job \\
+ & \multicolumn{4}{c}{Alibaba 2018} & \multicolumn{4}{c}{Google Borg 2019} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Variant & Carbon & $\Delta$ (\%) & SLA (\%) & Therm.\ (\%) & Carbon & $\Delta$ (\%) & SLA (\%) & Therm.\ (\%) \\
 \midrule
-RD (full) & 0.05$\pm$0.05 & 80.8$\pm$11.6 & 8.16$\pm$0.85 & 0.00$\pm$0.00 & 0.243$\pm$0.019 & 0.070$\pm$0.022 \\
-w/o inhibitor & 0.06$\pm$0.05 & 80.5$\pm$12.3 & 8.27$\pm$0.84$^\dagger$ & 0.00$\pm$0.00 & 0.231$\pm$0.022$^\dagger$ & 0.071$\pm$0.028 \\
-w/o diffusion & 0.06$\pm$0.06$^\dagger$ & 83.4$\pm$11.3$^\dagger$ & 8.57$\pm$0.86$^\dagger$ & 0.00$\pm$0.00 & 0.243$\pm$0.019 & 0.158$\pm$0.027$^\dagger$ \\
-w/o self-enhancement & 0.05$\pm$0.05 & 80.8$\pm$11.4 & 8.16$\pm$0.85 & 0.00$\pm$0.00 & 0.240$\pm$0.019$^\dagger$ & 0.070$\pm$0.023 \\
-w/o locality & 0.05$\pm$0.05 & 80.8$\pm$11.3 & 8.57$\pm$0.88$^\dagger$ & 0.00$\pm$0.00 & 0.244$\pm$0.020 & 0.058$\pm$0.020$^\dagger$ \\
-w/o migration & 0.05$\pm$0.04 & \textbf{78.4$\pm$10.3$^\dagger$} & \textbf{7.89$\pm$0.81$^\dagger$} & 0.00$\pm$0.00 & 0.246$\pm$0.019 & \textbf{0.000$\pm$0.000$^\dagger$} \\
-w/o SLA filter & 0.08$\pm$0.08$^\dagger$ & 84.6$\pm$18.3$^\dagger$ & 8.15$\pm$0.86$^\dagger$ & 0.00$\pm$0.00 & 0.238$\pm$0.019$^\dagger$ & 0.071$\pm$0.022 \\
-w/o thermal filter & 0.11$\pm$0.09$^\dagger$ & 89.8$\pm$12.6$^\dagger$ & 8.53$\pm$0.97$^\dagger$ & 18.26$\pm$4.54$^\dagger$ & \textbf{0.186$\pm$0.025$^\dagger$} & 0.103$\pm$0.027$^\dagger$ \\
-w/o cost-aware moves & 0.12$\pm$0.12$^\dagger$ & 92.4$\pm$13.2$^\dagger$ & 8.98$\pm$0.95$^\dagger$ & 0.00$\pm$0.00 & 0.220$\pm$0.021$^\dagger$ & 0.615$\pm$0.027$^\dagger$ \\
-Turing preset & 0.05$\pm$0.05 & 79.4$\pm$10.6$^\dagger$ & 8.02$\pm$0.85$^\dagger$ & 0.00$\pm$0.00 & 0.240$\pm$0.019$^\dagger$ & 0.033$\pm$0.023$^\dagger$ \\
+RD (evaluated version) & 2.45 & -- & 1.27 & 0.00 & 3.03 & -- & 3.41 & 0.00 \\
+w/o inhibitor & 2.52$^\dagger$ & +2.7 & 1.25 & 0.00 & 3.08$^\dagger$ & +1.7 & 3.42 & 0.00 \\
+w/o carbon signal ($\omega_c=0$) & 2.50$^\dagger$ & +1.9 & 1.24 & 0.00 & 3.05 & +0.6 & 3.47 & 0.00 \\
+w/o diffusion & 2.43$^\dagger$ & $-$0.7 & 1.25 & 0.00 & 3.08$^\dagger$ & +1.7 & 3.40 & 0.00 \\
+w/o self-enhancement & 2.45 & +0.1 & 1.24 & 0.00 & 3.03 & $-$0.1 & 3.42 & 0.00 \\
+Turing preset & 2.47$^\dagger$ & +0.6 & 1.24 & 0.00 & 3.02 & $-$0.3 & 3.41 & 0.00 \\
+w/o locality & 2.60$^\dagger$ & +6.2 & 1.23 & 0.00 & 3.25$^\dagger$ & +7.3 & 3.42 & 0.00 \\
+w/o transfer cost & 2.68$^\dagger$ & +9.3 & 1.35$^\dagger$ & 0.00 & 3.08 & +1.6 & 3.46 & 0.00 \\
+w/o SLA filter & 2.47 & +0.7 & 8.38$^\dagger$ & 0.00 & 3.04 & +0.4 & 7.27$^\dagger$ & 0.00 \\
+w/o thermal filter & 2.45 & +0.0 & 1.27 & 0.05 & 3.03 & +0.1 & 3.36 & 0.16 \\
+\midrule
+no fields: $A=(s-\sigma)/S$ & 2.43$^\dagger$ & $-$0.9 & 1.25 & 0.00 & 3.01 & $-$0.7 & 3.45 & 0.00 \\
+no fields: $A=(1-\rho)/S$ & 2.48$^\dagger$ & +1.0 & 1.24 & 0.00 & 3.01 & $-$0.8 & 3.46 & 0.00 \\
+no fields: $A=1-\rho$ & 2.53$^\dagger$ & +3.2 & 1.24 & 0.00 & 2.99 & $-$1.4 & 3.40 & 0.00 \\
+\midrule
+with migration ($\theta_{\rm mig}=0.08$) & 2.66$^\dagger$ & +8.5 & 1.35$^\dagger$ & 0.00 & 3.72$^\dagger$ & +22.6 & 3.31 & 0.00 \\
+with migration ($\theta_{\rm mig}=0.16$) & 2.47$^\dagger$ & +0.8 & 1.24 & 0.00 & 3.12$^\dagger$ & +2.9 & 3.42 & 0.00 \\
 \bottomrule
 \end{tabular}}
 \end{table*}

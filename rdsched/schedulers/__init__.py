@@ -22,6 +22,7 @@ def build_scheduler(kind: str, **kw):
     elif kind == "RD":
         rd = dict(rd or {})
         params = RDParams.turing(**rd) if rd.pop("preset", None) == "turing" else RDParams(**rd)
+        kw.setdefault("migration", False)                 # live migration raised carbon (see run_real.py ablation); opt in with migration=True
         s = RDScheduler(params=params, **kw)
     else: raise ValueError(kind)
     if thermal_all and kind not in ("RD", "MILP"):

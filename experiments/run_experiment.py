@@ -6,8 +6,8 @@
     python experiments/run_experiment.py scal | topo | ablation | sens | robust | turing | main
 """
 from __future__ import annotations
-import argparse, os, sys, copy, pickle, time
-from concurrent.futures import ProcessPoolExecutor
+import argparse, os, sys, copy, json, pickle, time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import numpy as np
 import yaml
 
@@ -37,6 +37,44 @@ def _run_all(tasks, jobs, out):
         for k, t in enumerate(tasks):
             rows.append(_task(t)); print(f"[{out}] {k + 1}/{len(tasks)} {rows[-1]['scheduler']} seed={rows[-1]['seed']}", flush=True)
     append_rows(os.path.join(RES, out + ".csv"), rows)
+
+
+def _run_all_resumable(tasks, jobs, out):
+    """Like _run_all, but every finished run is written to results/<out>_partial.jsonl at once.  Starting the same
+    experiment again skips the runs already there.  results/<out>.csv is written only when all runs are done, in the
+    same order as _run_all.  Runs are matched on their full settings, so a changed config is never mixed in."""
+    plain = lambda o: o.item() if hasattr(o, "item") else (o.tolist() if hasattr(o, "tolist") else str(o))
+    key = lambda t: json.dumps(t, sort_keys=True, default=plain)
+    part = os.path.join(RES, out + "_partial.jsonl")
+    os.makedirs(RES, exist_ok=True)
+    done = {}
+    if os.path.exists(part):
+        with open(part, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line); done[r["key"]] = r["row"]
+                except (ValueError, KeyError, TypeError):      # line cut off by a power loss: run it again
+                    continue
+    keys = [key(t) for t in tasks]
+    todo = [i for i, k in enumerate(keys) if k not in done]
+    n0, failed = len(tasks) - len(todo), 0
+    print(f"[{out}] {n0}/{len(tasks)} already done, {len(todo)} to run", flush=True)
+    with open(part, "a", encoding="utf-8") as f, ProcessPoolExecutor(jobs) as ex:
+        f.write("\n")                                          # never continue a cut-off line
+        futs = {ex.submit(_task, tasks[i]): i for i in todo}
+        for n, fut in enumerate(as_completed(futs), 1):
+            i = futs[fut]; tag = f"{tasks[i][1]} seed={tasks[i][2]} {tasks[i][4]}"
+            try:
+                row = fut.result()
+            except Exception as e:
+                failed += 1; print(f"[{out}] FAILED {tag}: {e!r}", flush=True); continue
+            line = json.dumps({"key": keys[i], "row": row}, default=plain)
+            f.write(line + "\n"); f.flush(); os.fsync(f.fileno())
+            done[keys[i]] = json.loads(line)["row"]
+            print(f"[{out}] {n0 + n}/{len(tasks)} {tag}", flush=True)
+    if failed:
+        sys.exit(f"[{out}] {failed} runs failed; finished runs are saved, start again to retry the rest")
+    append_rows(os.path.join(RES, out + ".csv"), [done[k] for k in keys])
 
 
 def _sc(cfg, **over):
@@ -191,7 +229,7 @@ def exp_realcarbon(cfg, jobs):
         for s in [x for x in cfg["schedulers"] if x not in ("MILP", "RD")]:
             for seed in cfg["seeds"]:
                 tasks.append((sc, s, seed, {"thermal_all": True}, {"exp": "realcarbon_fair", "workload": wname}))
-    _run_all(tasks, jobs, "realcarbon")
+    _run_all_resumable(tasks, jobs, "realcarbon")
 
 
 EXPS = dict(realcarbon=exp_realcarbon, radius=exp_radius, fair=exp_fair, main=exp_main, scal=exp_scal, topo=exp_topo, ablation=exp_ablation, sens=exp_sens,

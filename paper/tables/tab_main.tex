@@ -1,22 +1,25 @@
 \begin{table*}[t]
 \centering
-\caption{Main comparison at load 0.8 (mean$\pm$std over 10 seeds; best in bold; $\dagger$: significantly different from RD, paired Wilcoxon, $p<0.05$).}
+\caption{Main comparison at offered load 0.8 with real grid carbon intensity: 32 sites, 24\,h, mean$\pm$std over 10 runs (10 different days of 2021, networks and seeds). $\dagger$: differs from RD (paired Wilcoxon, $p<0.05$). Msgs: messages per tick at the busiest entity. Bold: best method, not counting Local, which leaves 8--15\% of jobs unfinished.}
 \label{tab:main}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
+\setlength{\tabcolsep}{3pt}
 \resizebox{\ifdim\width>\textwidth \textwidth\else\width\fi}{!}{%
-\begin{tabular}{lccccccc}
+\begin{tabular}{lcccccccccccc}
 \toprule
-Method & SLA viol. (\%) & P95 resp. (ticks) & Carbon (g/core-h) & Therm. viol. (\%) & Load CV & Migr./job & Max msgs/tick \\
+ & \multicolumn{5}{c}{Alibaba 2018} & \multicolumn{5}{c}{Google Borg 2019} & \multicolumn{2}{c}{Generated jobs} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}\cmidrule(lr){12-13}
+Method & Carbon & SLA viol. & P95 & Therm. & Msgs & Carbon & SLA viol. & P95 & Therm. & Msgs & Carbon & SLA viol. \\
+ & (g/core-h) & (\%) & (ticks) & (\%) & /tick & (g/core-h) & (\%) & (ticks) & (\%) & /tick & (g/core-h) & (\%) \\
 \midrule
-Local & 18.38$\pm$1.60$^\dagger$ & 110.6$\pm$5.9$^\dagger$ & 9.77$\pm$0.98$^\dagger$ & 9.07$\pm$1.84$^\dagger$ & 0.542$\pm$0.011$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 0.0$\pm$0.0$^\dagger$ \\
-RoundRobin & 0.19$\pm$0.07$^\dagger$ & 84.6$\pm$8.4 & 10.69$\pm$1.02$^\dagger$ & 17.26$\pm$5.04$^\dagger$ & 0.096$\pm$0.007$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.7$^\dagger$ \\
-LeastLoaded & 0.35$\pm$0.07$^\dagger$ & 76.0$\pm$4.4 & 10.91$\pm$1.02$^\dagger$ & 15.75$\pm$4.31$^\dagger$ & \textbf{0.044$\pm$0.001$^\dagger$} & 0.000$\pm$0.000$^\dagger$ & 143.1$\pm$2.7$^\dagger$ \\
-CarbonGreedy & 0.16$\pm$0.08$^\dagger$ & 91.8$\pm$13.0$^\dagger$ & 8.87$\pm$0.95$^\dagger$ & 20.33$\pm$5.08$^\dagger$ & 0.223$\pm$0.028 & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.7$^\dagger$ \\
-DiffLB & 0.18$\pm$0.04$^\dagger$ & 79.1$\pm$5.9 & 8.90$\pm$0.88$^\dagger$ & 17.21$\pm$4.45$^\dagger$ & 0.102$\pm$0.027$^\dagger$ & 0.148$\pm$0.012$^\dagger$ & 25.3$\pm$3.1 \\
-MARL-lite & 3.12$\pm$1.39$^\dagger$ & 123.7$\pm$8.0$^\dagger$ & 9.26$\pm$0.96$^\dagger$ & 13.85$\pm$4.09$^\dagger$ & 0.309$\pm$0.037$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & \textbf{8.0$\pm$0.7$^\dagger$} \\
-MILP & 0.06$\pm$0.02 & \textbf{72.6$\pm$7.9$^\dagger$} & 9.76$\pm$0.91$^\dagger$ & 0.00$\pm$0.00 & 0.315$\pm$0.021$^\dagger$ & 0.000$\pm$0.000$^\dagger$ & 143.2$\pm$2.8$^\dagger$ \\
-RD & \textbf{0.05$\pm$0.05} & 80.8$\pm$11.6 & \textbf{8.16$\pm$0.85} & 0.00$\pm$0.00 & 0.243$\pm$0.019 & 0.070$\pm$0.022 & 24.9$\pm$3.1 \\
+Local & 2.74$\pm$0.22$^\dagger$ & 9.15$\pm$1.56$^\dagger$ & 20.3$^\dagger$ & 0.00 & 0$^\dagger$ & 3.29$\pm$1.64$^\dagger$ & 7.96$\pm$4.89$^\dagger$ & 294.3$^\dagger$ & 0.07 & 0$^\dagger$ & 3.54$\pm$0.24$^\dagger$ & 15.33$\pm$2.00$^\dagger$ \\
+RoundRobin & 4.03$\pm$0.35$^\dagger$ & 1.65$\pm$1.76$^\dagger$ & 25.9$^\dagger$ & 0.01 & 98$^\dagger$ & 5.19$\pm$3.49$^\dagger$ & 3.98$\pm$3.43$^\dagger$ & 431.0 & 0.15 & 110$^\dagger$ & 5.51$\pm$0.30$^\dagger$ & 0.07$\pm$0.03$^\dagger$ \\
+LeastLoaded & 4.07$\pm$0.34$^\dagger$ & 1.61$\pm$1.72$^\dagger$ & 26.0$^\dagger$ & 0.03 & 98$^\dagger$ & 5.19$\pm$3.49$^\dagger$ & 4.04$\pm$3.45$^\dagger$ & 430.9 & 0.16 & 110$^\dagger$ & 5.61$\pm$0.29$^\dagger$ & 0.16$\pm$0.03$^\dagger$ \\
+CarbonGreedy & 2.59$\pm$0.28$^\dagger$ & 1.57$\pm$1.78$^\dagger$ & 25.8 & 0.02 & 98$^\dagger$ & 4.34$\pm$2.52$^\dagger$ & 3.75$\pm$3.39 & 438.3$^\dagger$ & 0.14 & 110$^\dagger$ & 3.31$\pm$0.25$^\dagger$ & 0.07$\pm$0.02$^\dagger$ \\
+DiffLB & 3.21$\pm$0.30$^\dagger$ & 1.55$\pm$1.87$^\dagger$ & 25.5 & 0.01 & 23 & 3.13$\pm$1.63$^\dagger$ & 3.56$\pm$3.22 & 430.3 & 0.15 & 21 & 3.74$\pm$0.20$^\dagger$ & 0.05$\pm$0.01$^\dagger$ \\
+MARL-lite & 2.55$\pm$0.24$^\dagger$ & 1.58$\pm$1.50 & 23.9$^\dagger$ & 0.06 & 8$^\dagger$ & 3.65$\pm$1.80$^\dagger$ & 4.01$\pm$3.48 & \textbf{427.3} & 0.20 & 8$^\dagger$ & 3.53$\pm$0.27$^\dagger$ & 1.83$\pm$1.06$^\dagger$ \\
+MILP & 3.22$\pm$0.35$^\dagger$ & 1.38$\pm$1.63 & \textbf{21.9$^\dagger$} & 0.00 & 98$^\dagger$ & 3.63$\pm$1.90$^\dagger$ & 3.63$\pm$3.14 & 442.1 & 0.00 & 110$^\dagger$ & 4.83$\pm$0.30$^\dagger$ & 0.02$\pm$0.01$^\dagger$ \\
+RD & \textbf{2.45$\pm$0.23} & \textbf{1.27$\pm$1.78} & 25.0 & 0.00 & 23 & \textbf{3.03$\pm$1.51} & \textbf{3.41$\pm$3.09} & 431.9 & 0.00 & 21 & \textbf{2.97$\pm$0.18} & 0.02$\pm$0.01 \\
 \bottomrule
 \end{tabular}}
 \end{table*}

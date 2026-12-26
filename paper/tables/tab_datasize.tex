@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\caption{Carbon (g/core-h) when the input-data volume of every job is multiplied by a factor (load 0.8, 10 runs; factor 1: median 50\,GB). Bold: lowest. $\dagger$: differs from RD ($p<0.05$).}
+\label{tab:datasize}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method & $\times 0$ & $\times 0.1$ & $\times 0.3$ & $\times 1$ & $\times 3$ \\
+\midrule
+\multicolumn{6}{l}{\emph{Alibaba 2018}} \\
+CarbonGreedy & \textbf{1.15$^\dagger$} & \textbf{1.27$^\dagger$} & \textbf{1.53$^\dagger$} & 2.59$^\dagger$ & 6.10$^\dagger$ \\
+DiffLB & 1.58$^\dagger$ & 1.80$^\dagger$ & 2.16$^\dagger$ & 3.21$^\dagger$ & 5.65$^\dagger$ \\
+MARL-lite & 1.19$^\dagger$ & 1.33 & 1.61$^\dagger$ & 2.55$^\dagger$ & 4.90$^\dagger$ \\
+RD & 1.21 & 1.34 & 1.59 & \textbf{2.45} & \textbf{4.72} \\
+\multicolumn{6}{l}{\emph{Google Borg 2019}} \\
+CarbonGreedy & \textbf{1.20$^\dagger$} & 1.51$^\dagger$ & 2.14$^\dagger$ & 4.34$^\dagger$ & 10.64$^\dagger$ \\
+DiffLB & 1.28$^\dagger$ & 1.52$^\dagger$ & 1.91$^\dagger$ & 3.13$^\dagger$ & \textbf{6.24} \\
+MARL-lite & 1.23 & 1.49$^\dagger$ & 1.99$^\dagger$ & 3.65$^\dagger$ & 7.97$^\dagger$ \\
+RD & 1.25 & \textbf{1.43} & \textbf{1.80} & \textbf{3.03} & 6.31 \\
+\bottomrule
+\end{tabular}}
+\end{table}

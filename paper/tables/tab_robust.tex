@@ -1,22 +1,28 @@
 \begin{table}[t]
 \centering
-\caption{Robustness of RD to stale neighbor information (delay in ticks) and to relative noise on the observed carbon intensity (load 0.8, 10 seeds).}
+\caption{Robustness to old neighbor data and to relative noise on the observed carbon intensity (load 0.8, 10 runs).}
 \label{tab:robust}
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
-\begin{tabular}{llccc}
+\begin{tabular}{lcccc}
 \toprule
-Perturbation & Value & SLA viol. (\%) & Carbon (g/core-h) & Therm. (\%) \\
+ & \multicolumn{2}{c}{Alibaba 2018} & \multicolumn{2}{c}{Borg 2019} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Setting & Carbon & SLA (\%) & Carbon & SLA (\%) \\
 \midrule
-Delay (ticks) & 0 & 0.05$\pm$0.05 & 8.16$\pm$0.85 & 0.00$\pm$0.00 \\
- & 1 & 0.07$\pm$0.05 & 8.20$\pm$0.86 & 0.00$\pm$0.00 \\
- & 2 & 0.07$\pm$0.05 & 8.19$\pm$0.86 & 0.00$\pm$0.00 \\
- & 5 & 0.07$\pm$0.05 & 8.20$\pm$0.86 & 0.00$\pm$0.00 \\
+RD, no delay, no noise & 2.45 & 1.27 & 3.03 & 3.41 \\
+RD, neighbor data 1 tick(s) old & 2.45 & 1.29 & 3.05 & 3.60 \\
+RD, neighbor data 2 tick(s) old & 2.46 & 1.28 & 3.06 & 3.56 \\
+RD, neighbor data 5 tick(s) old & 2.45 & 1.28 & 3.06 & 3.59 \\
+RD, carbon noise 0.1 & 2.45 & 1.24 & 3.03 & 3.44 \\
+RD, carbon noise 0.3 & 2.45 & 1.24 & 3.04 & 3.45 \\
+RD, carbon noise 0.5 & 2.46 & 1.27 & 3.05 & 3.37 \\
 \midrule
-Carbon noise & 0 & 0.05$\pm$0.05 & 8.16$\pm$0.85 & 0.00$\pm$0.00 \\
- & 0.1 & 0.05$\pm$0.05 & 8.18$\pm$0.86 & 0.00$\pm$0.00 \\
- & 0.3 & 0.06$\pm$0.06 & 8.21$\pm$0.86 & 0.00$\pm$0.00 \\
- & 0.5 & 0.06$\pm$0.06 & 8.26$\pm$0.87 & 0.00$\pm$0.00 \\
+CarbonGreedy, no noise & 2.59 & 1.57 & 4.34 & 3.75 \\
+CarbonGreedy, carbon noise 0.1 & 2.60 & 1.55 & 4.36 & 3.76 \\
+CarbonGreedy, carbon noise 0.3 & 2.67 & 1.58 & 4.47 & 3.82 \\
+CarbonGreedy, carbon noise 0.5 & 3.09 & 1.56 & 4.67 & 3.83 \\
 \bottomrule
 \end{tabular}}
 \end{table}

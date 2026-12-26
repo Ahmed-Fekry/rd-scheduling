@@ -35,6 +35,7 @@ class Scenario:
     sim: dict = field(default_factory=dict)            # SimConfig overrides (obs_noise, ...)
     zipf: float = 0.8
     p_local: float = 0.6
+    data_scale: float = 1.0            # multiplies every job's input-data volume (real traces have none: it is generated)
 
 
 def build_world(sc: Scenario, seed: int):
@@ -50,6 +51,11 @@ def build_world(sc: Scenario, seed: int):
         if sc.carbon_day0:
             start = pd.Timestamp(sc.carbon_day0) + pd.Timedelta(days=sc.carbon_day_step * seed)
         path = sc.carbon_csv if os.path.isabs(sc.carbon_csv) else os.path.join(os.path.dirname(__file__), "..", sc.carbon_csv)
+        if start is not None:            # MARL training seeds (1000+) would fall after the end of the file: wrap them back into it
+            day0, last = pd.Timestamp(sc.carbon_day0), pd.to_datetime(pd.read_csv(path, usecols=["datetime"]).datetime).max()
+            span = (last - day0).days - int(np.ceil(sc.horizon * sc.tick_s / 86400.0))
+            if (start - day0).days > span:
+                start = day0 + pd.Timedelta(days=(start - day0).days % max(span, 1))
         carbon = load_carbon_csv(path, node_zones, sc.tick_s, sc.horizon, start=start)
     env = Environment(topo.n, sc.horizon, sc.tick_s, topo.coords, ecfg, seed=seed, carbon=carbon)
     if sc.trace == "synthetic":
@@ -68,6 +74,8 @@ def build_world(sc: Scenario, seed: int):
             df = load_trace_table(path, sc.trace_colmap)
             kw = dict(sc.trace_kwargs)
         jobs = generic_trace_jobs(df, topo, env, sc.horizon, sc.tick_s, sc.load, seed, **kw)
+    if sc.data_scale != 1.0:
+        jobs["data_gb"] = jobs["data_gb"] * sc.data_scale
     return topo, env, jobs
 
 
@@ -79,7 +87,8 @@ def run_one(sc: Scenario, sched_name: str, seed: int, sched_kwargs: dict | None 
     if sched_name == "MARL-lite":                       # train on independent seeds, evaluate frozen
         learner = build_scheduler("MARL-lite", learn=True, seed=seed, **sched_kwargs)
         for ep in range(marl_train_episodes):
-            tp, ev, jb = build_world(sc, seed + 1000 + ep)
+            # +1000, +1002, +1003: 1001 = 0 mod 7 would train on the same trace day that is evaluated
+            tp, ev, jb = build_world(sc, seed + 1000 + ep + (ep > 0))
             CloudSim(tp, ev, jb, SimConfig(tick_s=sc.tick_s, horizon=sc.horizon, log_series=False, **sc.sim),
                      seed + ep).run(learner)
         sched = build_scheduler("MARL-lite", learn=False, w=learner.w, seed=seed, **sched_kwargs)
