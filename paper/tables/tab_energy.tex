@@ -1,0 +1,32 @@
+\begin{table}[t]
+\centering
+\caption{Carbon (g/core-h) for other values of the transfer energy (kWh/GB), computed from the runs of Table~\ref{tab:main} (load 0.8, 10 runs). Bold: lowest. $\dagger$: differs from RD ($p<0.05$).}
+\label{tab:energy}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\ifdim\width>\columnwidth \columnwidth\else\width\fi}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method & $2\times10^{-4}$ & $5\times10^{-4}$ & $10^{-3}$ & $2\times10^{-3}$ & $7.5\times10^{-3}$ \\
+\midrule
+\multicolumn{6}{l}{\emph{Alibaba 2018}} \\
+Local & 2.74$^\dagger$ & 4.81$^\dagger$ & 8.27$^\dagger$ & 15.19$^\dagger$ & 53.22$^\dagger$ \\
+RoundRobin & 4.03$^\dagger$ & 8.21$^\dagger$ & 15.18$^\dagger$ & 29.12$^\dagger$ & 105.79$^\dagger$ \\
+LeastLoaded & 4.07$^\dagger$ & 8.31$^\dagger$ & 15.38$^\dagger$ & 29.52$^\dagger$ & 107.29$^\dagger$ \\
+CarbonGreedy & 2.59$^\dagger$ & 4.64$^\dagger$ & 8.07$^\dagger$ & 14.91$^\dagger$ & 52.58$^\dagger$ \\
+DiffLB & 3.21$^\dagger$ & 6.17$^\dagger$ & 11.10$^\dagger$ & 20.96$^\dagger$ & 75.18$^\dagger$ \\
+MARL-lite & 2.55$^\dagger$ & 4.59$^\dagger$ & 7.98$^\dagger$ & 14.75$^\dagger$ & 52.04$^\dagger$ \\
+MILP & 3.22$^\dagger$ & 6.35$^\dagger$ & 11.56$^\dagger$ & 21.99$^\dagger$ & 79.36$^\dagger$ \\
+RD & \textbf{2.45} & \textbf{4.31} & \textbf{7.40} & \textbf{13.58} & \textbf{47.59} \\
+\multicolumn{6}{l}{\emph{Google Borg 2019}} \\
+Local & 3.29$^\dagger$ & 6.17 & 10.98 & 20.59 & 73.44 \\
+RoundRobin & 5.19$^\dagger$ & 11.08$^\dagger$ & 20.89$^\dagger$ & 40.52$^\dagger$ & 148.47$^\dagger$ \\
+LeastLoaded & 5.19$^\dagger$ & 11.08$^\dagger$ & 20.90$^\dagger$ & 40.53$^\dagger$ & 148.53$^\dagger$ \\
+CarbonGreedy & 4.34$^\dagger$ & 9.05$^\dagger$ & 16.90$^\dagger$ & 32.59$^\dagger$ & 118.89$^\dagger$ \\
+DiffLB & 3.13$^\dagger$ & 5.90$^\dagger$ & 10.53$^\dagger$ & 19.80$^\dagger$ & 70.74$^\dagger$ \\
+MARL-lite & 3.65$^\dagger$ & 7.29$^\dagger$ & 13.35$^\dagger$ & 25.48$^\dagger$ & 92.16$^\dagger$ \\
+MILP & 3.63$^\dagger$ & 7.29$^\dagger$ & 13.39$^\dagger$ & 25.59$^\dagger$ & 92.69$^\dagger$ \\
+RD & \textbf{3.03} & \textbf{5.70} & \textbf{10.15} & \textbf{19.05} & \textbf{67.99} \\
+\bottomrule
+\end{tabular}}
+\end{table}

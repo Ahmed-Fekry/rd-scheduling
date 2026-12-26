@@ -138,6 +138,18 @@ def tab_data():
           "lccccc", "Method & $\\times 0$ & $\\times 0.1$ & $\\times 0.3$ & $\\times 1$ & $\\times 3$ \\\\", body, wide=False)
 
 
+def tab_energy():
+    """No scheduler reads the transfer energy, so the schedules do not depend on it and the transfer share of the carbon scales with it."""
+    vs = ((2e-4, "$2\\times10^{-4}$"), (5e-4, "$5\\times10^{-4}$"), (1e-3, "$10^{-3}$"), (2e-3, "$2\\times10^{-3}$"), (7.5e-3, "$7.5\\times10^{-3}$")); body = []
+    fr = {v: MAIN.assign(**{C: MAIN["compute"] + MAIN["transfer"] * v / 2e-4}) for v, _ in vs}
+    for w in W:
+        body.append(f"\\multicolumn{{{len(vs) + 1}}}{{l}}{{\\emph{{{WN[w]}}}}} \\\\")
+        for s in S:
+            body.append(" & ".join([s] + [cell(pick(fr[v], w, s), None if s == "RD" else pick(fr[v], w, "RD"), C, 2, best({k: pick(fr[v], w, k) for k in S}, C, 2, skip=()) == s, std=False) for v, _ in vs]) + " \\\\")
+    table("energy", "Carbon (g/core-h) for other values of the transfer energy (kWh/GB), computed from the runs of Table~\\ref{tab:main} (load 0.8, 10 runs). Bold: lowest. $\\dagger$: differs from RD ($p<0.05$).",
+          "l" + "c" * len(vs), "Method & " + " & ".join(n for _, n in vs) + " \\\\", body, wide=False)
+
+
 def tab_scal():
     X = D[D.exp == "scal"].assign(value=lambda x: x.value.astype(int)); body = []; ns = (16, 64, 256, 1024)
     for s in ("LeastLoaded", "CarbonGreedy", "MARL-lite", "MILP", "RD"):
@@ -256,5 +268,5 @@ def fig_scal():
 
 
 if __name__ == "__main__":
-    for f in (tab_main, tab_fair, tab_load, tab_ablation, tab_data, tab_scal, tab_radius, tab_topology, tab_robust, fig_breakdown, fig_snapshots, fig_sens, fig_scal):
+    for f in (tab_main, tab_fair, tab_load, tab_ablation, tab_data, tab_energy, tab_scal, tab_radius, tab_topology, tab_robust, fig_breakdown, fig_snapshots, fig_sens, fig_scal):
         f()
